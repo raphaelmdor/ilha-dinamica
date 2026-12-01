@@ -1748,3 +1748,6 @@ html.pausada *, html.pausada *::before, html.pausada *::after { animation-play-s
 /* painel fechado: as animações dele ficam congeladas (ninguém vê; antes continuavam rodando escondidas) */
 .ilha:not([data-estado="expandida"]) .vista-expandida,
 .ilha:not([data-estado="expandida"]) .vista-expandida * { animation-play-state: paused !important; }
+
+/* controle de volume da música (aparece só quando algo está tocando) */
+.slider[hidden] { display: none !important; }

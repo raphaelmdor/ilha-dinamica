@@ -347,6 +347,9 @@ async function ligarProcessoWhisper(tipo) {
   if (tipo === 'gpu') args.push('-fa'); else args.push('-ng');
   const inicio = Date.now();
   const proc = spawn(exe, args, { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+  // A placa de vídeo, ao ligar, compila os programas dela usando o processador. Em prioridade baixa,
+  // isso não rouba o processador do reconhecimento que está atendendo você naquele momento.
+  if (tipo === 'gpu') { try { os.setPriority(proc.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* sem permissão */ } }
   let errs = '';
   proc.stderr.on('data', (d) => { errs = (errs + d.toString()).slice(-4000); });
   const s = { proc, porta, tipo, morto: false, prontoJa: false, desligadoPorMim: false };
@@ -366,6 +369,7 @@ async function ligarProcessoWhisper(tipo) {
         const r = await fetch(`http://127.0.0.1:${porta}/`, { signal: AbortSignal.timeout(800) });
         if (r.ok) {
           s.prontoJa = true;
+          if (tipo === 'gpu') { try { os.setPriority(proc.pid, os.constants.priority.PRIORITY_NORMAL); } catch { /* ok */ } }
           const placa = (errs.match(/using device Vulkan\d+ \(([^)]+)\)/) || errs.match(/ggml_vulkan: \d+ = ([^|(\r\n]+)/) || [])[1];
           log(`Whisper: servidor ${tipo === 'gpu' ? 'com placa de vídeo' + (placa ? ' (' + placa.trim() + ')' : '') : 'no processador'} pronto em ${Date.now() - inicio} ms`);
           return true;
@@ -431,7 +435,8 @@ async function transcreverNoServidor(wav) {
   form.append('audio_ctx', String(contextoDoAudio(wav)));
   form.append('prompt', dicaWhisper());
   try {
-    const r = await fetch(`http://127.0.0.1:${s.porta}/inference`, { method: 'POST', body: form, signal: AbortSignal.timeout(20000) });
+    // processador: no máximo 9 s (se passar disso, a tela já usou o reconhecimento rápido)
+    const r = await fetch(`http://127.0.0.1:${s.porta}/inference`, { method: 'POST', body: form, signal: AbortSignal.timeout(s.tipo === 'gpu' ? 12000 : 9000) });
     const j = await r.json();
     const texto = String(j.text || '').replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim();
     log(`Whisper ${s.tipo === 'gpu' ? 'placa de vídeo' : 'processador'} (${Date.now() - inicio} ms, ${((wav.length - 44) / 32000).toFixed(1)} s de fala): "${texto}"`);
@@ -449,6 +454,9 @@ async function transcreverWhisper(wav) {
   if (!whisperPronto) { garantirWhisper(); return { ok: false, motivo: 'indisponível' }; }
   const doServidor = await transcreverNoServidor(wav);
   if (doServidor) return doServidor;
+  // o servidor existe mas não deu conta a tempo: o programa avulso seria ainda mais lento (carrega o modelo
+  // de novo e disputa o mesmo processador). Melhor deixar o reconhecimento rápido resolver.
+  if (exeServidorWhisper('cpu')) return { ok: false, motivo: 'demorou' };
   // reserva: o programa de linha de comando (mais lento, carrega o modelo a cada vez)
   const exe = exeWhisper();
   const tmp = path.join(DIR_WHISPER, `voz-${Date.now()}.wav`);
@@ -599,6 +607,7 @@ function iniciarAjudanteMidia() {
           }
           continue;
         }
+        if (dados.tipo === 'volapp') { janela?.webContents.send('volapp', { app: dados.app || '', nivel: dados.nivel }); continue; }
         if (dados.tipo === 'sons') {
           const r = JSON.stringify([dados.apps || [], dados.captura || []]);
           if (r !== ultimoSons) { ultimoSons = r; log('Áudio ativo — tocando:', JSON.stringify(dados.apps || []), '| microfone:', JSON.stringify(dados.captura || [])); }
@@ -687,12 +696,12 @@ const pendentes = {};
 const timersSistema = {};
 function enviarSistema(cmd) {
   cmd = String(cmd);
-  const ok = /^(vol \d{1,3}|brilho( (wmi|\d{1,2}\.\d{1,2}))? \d{1,3}|(wifi|bt|mudo) (on|off|toggle)|estado)$/.test(cmd);
+  const ok = /^(vol \d{1,3}|volapp( [+-]?\d{1,3})?|brilho( (wmi|\d{1,2}\.\d{1,2}))? \d{1,3}|(wifi|bt|mudo) (on|off|toggle)|estado)$/.test(cmd);
   if (!ok || !ajudanteMidia) return false;
   const partes = cmd.split(' ');
   // cada tela tem a sua fila: mexer numa não atrasa a outra
   const tipo = partes[0] === 'brilho' ? 'brilho:' + (partes.length === 3 ? partes[1] : 'principal') : partes[0];
-  if (tipo === 'vol' || tipo.startsWith('brilho')) {
+  if (tipo === 'vol' || tipo.startsWith('brilho') || (tipo === 'volapp' && /^volapp \d/.test(cmd))) {
     // Ao arrastar a barra: guarda só o último valor e envia em ritmo controlado
     pendentes[tipo] = cmd;
     if (!timersSistema[tipo]) {
@@ -700,7 +709,7 @@ function enviarSistema(cmd) {
         if (pendentes[tipo]) {
           escreverAjudante(pendentes[tipo]);
           pendentes[tipo] = null;
-          timersSistema[tipo] = setTimeout(enviar, tipo === 'vol' ? 70 : 180);
+          timersSistema[tipo] = setTimeout(enviar, tipo === 'vol' || tipo === 'volapp' ? 70 : 180);
         } else {
           timersSistema[tipo] = null;
         }
@@ -794,6 +803,10 @@ function executarAcao(acao) {
       return true;
     }
     case 'sistema':
+      if (acao.id === 'volapp') { // volume só da música
+        const v = String(acao.valor);
+        return /^[+-]?\d{1,3}$/.test(v) ? enviarSistema(`volapp ${v}`) : false;
+      }
       if (['wifi', 'bt', 'mudo'].includes(acao.id) && ['on', 'off'].includes(acao.valor)) {
         return enviarSistema(`${acao.id} ${acao.valor}`);
       }
@@ -1962,6 +1975,12 @@ function medirDesempenho() {
     criarBandeja();
     // Abrindo junto com o Windows, a área de trabalho ainda está carregando: reforça o "por cima" depois
     for (const ms of [3000, 10000, 30000]) setTimeout(() => reforcarTopo(true), ms);
+    // Quem usa a voz: 1 min e meio depois de abrir, prepara a placa de vídeo uma vez, em prioridade baixa.
+    // A 1ª preparação do dia (depois de ligar o PC) leva quase 1 minuto; assim ela não acontece justo quando você fala.
+    // Sem uso, ela se desliga sozinha em 5 min, mas a placa guarda o que compilou e as próximas ficam prontas em ~2 s.
+    setTimeout(() => {
+      garantirWhisper().then((ok) => { if (ok && !ocultaPorJogo) preaquecerWhisperGpu().catch(() => {}); }).catch(() => {});
+    }, 90 * 1000);
     aplicarInicioAutomatico();
     iniciarAjudanteMidia();
 

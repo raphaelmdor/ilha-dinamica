@@ -53,7 +53,7 @@ function mostrar(vista) {
   estado.vista = vista;
   ilha.dataset.estado = vista;
   if (vista !== 'aviso') ilha.classList.remove('alto', 'com-botoes', 'cartao-agenda', 'resumo');
-  if (abriuPainel) atualizarRelogio(); // ponteiros vão direto para a hora certa ao abrir
+  if (abriuPainel) { atualizarRelogio(); pedirVolumeMusica(); } // ponteiros na hora certa e volume da música atual
 }
 
 // Clique "atravessa" a janela fora da ilha. Guarda o estado e, com o mouse em cima da ilha,
@@ -761,6 +761,8 @@ function atualizarMidia(m) {
   // Enquanto o tempo for "velho", conta do zero a partir da troca.
   const chaveFaixa = m.ativo ? `${m.titulo}|${m.artista}` : '';
   const antes = estado.midia;
+  // trocou o app que toca (ou parou de tocar) com o painel aberto: atualiza o controle de volume da música
+  if (estado.vista === 'expandida' && (!!m.ativo !== !!antes?.ativo || m.app !== antes?.app)) setTimeout(pedirVolumeMusica, 0);
   if (chaveFaixa !== estado.chaveFaixa) {
     if (estado.chaveFaixa !== undefined && m.ativo) {
       estado.inicioFaixa = Date.now();
@@ -1064,7 +1066,12 @@ async function tratarComando(d) {
     palco('pensando');
     olhos.reagir('pensando', 4000);
     try {
-      const r = await api.transcrever(d.audio);
+      // Espera o Whisper só um pouco quando o reconhecimento rápido já tem um comando bom; se o Whisper
+      // demorar (placa de vídeo ainda ligando, PC ocupado), segue com o rápido em vez de deixar você esperando
+      const rapidoTem = escolherIntencao(d.texto, d.alternativa).intencao?.tipo;
+      const limite = rapidoTem && rapidoTem !== 'nao-entendi' ? 3500 : 8000;
+      const r = await Promise.race([api.transcrever(d.audio), new Promise((ok) => setTimeout(() => ok({ demorou: true }), limite))]);
+      if (r?.demorou) api.logVoz?.(`whisper passou de ${limite / 1000} s; seguindo com o rápido (${ms()} ms)`);
       if (r?.ok && r.texto) {
         // O ouvido dedicado já reconheceu o nome: o Whisper às vezes escreve "ilha" errado ("Ile", "Or", "Ela"…),
         // então a 1ª palavra parecida com o nome é descartada e o resto vira o comando
@@ -1459,6 +1466,29 @@ function ligarSlider(el, enviar) {
   el.addEventListener('change', () => { arrastando = null; enviar(el.value); });
 }
 ligarSlider(slVolume, enviarVolume);
+
+// Volume só da música: mexe no volume do app que está tocando (Spotify, navegador…), não no do PC
+const slMusica = $('slMusica');
+const NOMES_PLAYER = { spotify: 'Spotify', chrome: 'Chrome', msedge: 'Edge', firefox: 'Firefox', opera: 'Opera', brave: 'Brave', vivaldi: 'Vivaldi' };
+let avisarVolumeMusica = false;
+ligarSlider(slMusica, (v) => { ultimoToque.musica = Date.now(); api.sistema(`volapp ${v}`); });
+api.on('volapp', (d) => {
+  const linha = $('linhaMusica');
+  const tem = typeof d?.nivel === 'number' && d.nivel >= 0;
+  linha.hidden = !tem;
+  if (tem) {
+    const nome = NOMES_PLAYER[String(d.app).toLowerCase()] || d.app;
+    linha.title = `Volume do ${nome} (só a música, o resto do PC continua igual)`;
+    if (arrastando !== slMusica && Date.now() - (ultimoToque.musica || 0) > 1200) slMusica.value = d.nivel;
+    pintarSlider(slMusica);
+  }
+  if (avisarVolumeMusica) {
+    avisarVolumeMusica = false;
+    if (tem) aviso(`Música em ${d.nivel}%`, '', { icone: '🎵', ms: 1800 });
+    else aviso('Nenhuma música tocando', 'Dê play e peça de novo', { icone: '🎵', ms: 2200 });
+  }
+});
+function pedirVolumeMusica() { if (estado.midia?.ativo) api.sistema('volapp'); else $('linhaMusica').hidden = true; }
 $('tgWifi').addEventListener('click', () => api.sistema('wifi toggle'));
 $('tgBt').addEventListener('click', () => api.sistema('bt toggle'));
 $('tgMudo').addEventListener('click', () => api.sistema('mudo toggle'));
@@ -1583,6 +1613,7 @@ async function executarFrase(textoOuvido, alternativa = '') {
       break;
     case 'sistema': {
       await api.acao(intencao);
+      if (intencao.id === 'volapp') { avisarVolumeMusica = true; break; } // o aviso vem com o volume que ficou
       const textos = {
         vol: `Volume em ${intencao.valor}%`, brilho: `Brilho em ${intencao.valor}%`,
         wifi: 'Wi-Fi', bt: 'Bluetooth', tema: 'Tema alternado', mudo: 'Som alternado',

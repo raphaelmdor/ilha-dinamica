@@ -1,7 +1,7 @@
 // Ponte segura entre a interface e o processo principal
 const { contextBridge, ipcRenderer, webUtils, webFrame } = require('electron');
 
-const CANAIS = ['toque', 'sons', 'dispositivos', 'janela:reexibida', 'jogo:interagir', 'whisper:status', 'nivel', 'config', 'tela', 'midia', 'modelo:status', 'voz:ativar', 'cursor', 'modoApp', 'sistema', 'lancador:abrir', 'lancador:fechar', 'copiados', 'teclado:fim', 'painel:alternar',
+const CANAIS = ['toque', 'sons', 'volapp', 'dispositivos', 'janela:reexibida', 'jogo:interagir', 'whisper:status', 'nivel', 'config', 'tela', 'midia', 'modelo:status', 'voz:ativar', 'cursor', 'modoApp', 'sistema', 'lancador:abrir', 'lancador:fechar', 'copiados', 'teclado:fim', 'painel:alternar',
   'osd', 'saida', 'download', 'privacidade', 'agendas:recarregar', 'atualizacao', 'atualizado', 'aviso:mostrar', 'janela:pausar', 'memoria:liberar'];
 
 // Qualquer erro da interface vai para o ilha-log.txt

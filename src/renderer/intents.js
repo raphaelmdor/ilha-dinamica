@@ -168,6 +168,20 @@ export function interpretar(frase) {
   m = t.match(/(?:^| )(?:pesquisar|pesquisa|pesquise|procurar|procura|procure|buscar|busca|busque|google) (?:por |sobre )?(.+)$/);
   if (m) return { tipo: 'pesquisar', termo: m[1] };
 
+  // Volume só da música (o app que está tocando), sem mexer no volume geral do PC
+  const falaDaMusica = /(volume|som) d[ao] (musica|spotify|player|youtube)/.test(t)
+    || /(abaix|aument|diminu|sobe|subi|desce|baix)\w* (a |o )?(musica|spotify)( |$)/.test(t)
+    || /(^| )(musica|spotify) (mais )?(alta|baixa|alto|baixo)( |$)/.test(t)
+    || /(^| )musica (em|no|para|a) \w/.test(t);
+  if (falaDaMusica) {
+    const n = lerNumero(t.split(' '));
+    const desce = tem(t, 'abaixa', 'abaixar', 'abaixe', 'diminui', 'diminuir', 'diminua', 'desce', 'descer', 'baixa', 'baixo', 'mais baixa', 'mais baixo');
+    const sobe = tem(t, 'aumenta', 'aumentar', 'aumente', 'sobe', 'subir', 'alta', 'alto', 'mais alta', 'mais alto');
+    if (n !== null && n >= 0 && n <= 100 && !(desce || sobe)) return { tipo: 'sistema', id: 'volapp', valor: Math.round(n) };
+    if (desce) return { tipo: 'sistema', id: 'volapp', valor: '-' + (n !== null && n >= 5 && n <= 100 ? Math.round(n) : 15) };
+    if (sobe) return { tipo: 'sistema', id: 'volapp', valor: '+' + (n !== null && n >= 5 && n <= 100 ? Math.round(n) : 15) };
+  }
+
   // Controles do sistema
   m = t.match(/(?:^| )(?:volume|som)(?: (?:em|para|no|a))? (.+)$/);
   if (m && !/(aumenta|abaixa|diminui|sobe|desce|mais|menos)/.test(t)) {
@@ -271,6 +285,7 @@ export const LISTA_AJUDA = [
   'tocar lo-fi no youtube',
   'bloquear computador · tirar print',
   'volume em cinquenta · brilho setenta',
+  'volume da música trinta · abaixa a música',
   'ligar wi-fi · desligar bluetooth · modo escuro',
   'nova tarefa comprar pão · anotar ligar pro João',
   'marcar 14:30 dentista · começar foco · abrir agenda',
@@ -284,6 +299,7 @@ const NUMEROS_FALADOS = ['zero', 'dez', 'vinte', 'trinta', 'quarenta', 'cinquent
   'um', 'dois', 'tres', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'quinze', 'vinte e cinco', 'setenta e cinco'];
 const COMANDOS_FIXOS = [
   'pausar', 'pausa', 'continuar', 'tocar', 'proxima', 'proxima musica', 'pular', 'anterior', 'musica anterior', 'voltar musica',
+  'abaixar a musica', 'abaixa a musica', 'aumentar a musica', 'aumenta a musica', 'volume da musica',
   'aumentar volume', 'aumenta o volume', 'abaixar volume', 'abaixa o volume', 'diminuir volume', 'diminui o volume', 'mudo', 'silenciar', 'tirar do mudo',
   'ligar wifi', 'desligar wifi', 'ligar o wifi', 'desligar o wifi', 'ligar bluetooth', 'desligar bluetooth', 'ligar o bluetooth', 'desligar o bluetooth',
   'modo escuro', 'modo claro', 'trocar tema', 'que horas sao', 'que dia e hoje', 'bateria', 'o que esta tocando',
@@ -303,7 +319,7 @@ export function frasesDeComando(nomesApps = []) {
   }
   const frases = [...COMANDOS_FIXOS];
   for (const n of nomes) for (const v of VERBOS_ABRIR) frases.push(`${v} ${n}`);
-  for (const pre of ['volume', 'volume em', 'brilho', 'brilho em']) for (const n of NUMEROS_FALADOS) frases.push(`${pre} ${n}`);
+  for (const pre of ['volume', 'volume em', 'brilho', 'brilho em', 'volume da musica']) for (const n of NUMEROS_FALADOS) frases.push(`${pre} ${n}`);
   for (const n of ['um', 'dois', 'tres', 'cinco', 'dez', 'quinze', 'vinte', 'trinta']) frases.push(`timer de ${n} minutos`, `timer de ${n} minuto`);
   return frases;
 }

@@ -142,6 +142,15 @@ interface IAudioSessionControl2Ilha {
     int GetProcessId(out uint pid);
 }
 
+// Volume de UM programa (o mesmo do Mixer de Volume do Windows)
+[ComImport, Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface ISimpleAudioVolumeIlha {
+    int SetMasterVolume(float nivel, ref Guid contexto);
+    int GetMasterVolume(out float nivel);
+    int SetMute(bool mudo, ref Guid contexto);
+    int GetMute(out bool mudo);
+}
+
 [ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 interface IAudioMeterInformationIlha { int GetPeakValue(out float peak); }
 
@@ -260,6 +269,49 @@ public static class AudioIlha {
             }
         } catch { }
         var r = new string[nomes.Count]; nomes.CopyTo(r); return r;
+    }
+    // Volume só do programa "nome" (ex.: Spotify, chrome), em todas as saídas de som.
+    // nivel < 0: só lê. "relativo": soma ao volume atual. Devolve o volume (0-100) ou -1 se o programa não tem som aberto.
+    public static int VolumeDoApp(string nome, int nivel, bool relativo) {
+        int resultado = -1;
+        try {
+            var en = (IMMDeviceEnumeratorIlha)(new MMDeviceEnumeratorIlha());
+            IMMDeviceCollectionIlha col;
+            Marshal.ThrowExceptionForHR(en.EnumAudioEndpoints(0, 1, out col));
+            int n; col.GetCount(out n);
+            for (int i = 0; i < n; i++) {
+                try {
+                    IMMDeviceIlha d; if (col.Item(i, out d) != 0 || d == null) continue;
+                    Guid iid = typeof(IAudioSessionManager2Ilha).GUID; object o;
+                    if (d.Activate(ref iid, 23, IntPtr.Zero, out o) != 0) continue;
+                    IAudioSessionEnumeratorIlha se;
+                    if (((IAudioSessionManager2Ilha)o).GetSessionEnumerator(out se) != 0) continue;
+                    int k; se.GetCount(out k);
+                    for (int j = 0; j < k; j++) {
+                        try {
+                            IAudioSessionControl2Ilha sc; if (se.GetSession(j, out sc) != 0 || sc == null) continue;
+                            int st; sc.GetState(out st); if (st == 2) continue; // 2 = encerrada
+                            uint pid; sc.GetProcessId(out pid); if (pid == 0) continue;
+                            string proc = "";
+                            try { proc = System.Diagnostics.Process.GetProcessById((int)pid).ProcessName; } catch { continue; }
+                            if (!string.Equals(proc, nome, StringComparison.OrdinalIgnoreCase)) continue;
+                            var vol = (ISimpleAudioVolumeIlha)sc;
+                            float atual; vol.GetMasterVolume(out atual);
+                            int pct = (int)Math.Round(atual * 100);
+                            if (nivel >= 0 || relativo) {
+                                int novo = relativo ? pct + nivel : nivel;
+                                novo = Math.Max(0, Math.Min(100, novo));
+                                Guid g = Guid.Empty; vol.SetMasterVolume(novo / 100f, ref g);
+                                if (novo > 0) { bool m; vol.GetMute(out m); if (m) vol.SetMute(false, ref g); }
+                                pct = novo;
+                            }
+                            if (pct > resultado) resultado = pct;
+                        } catch { }
+                    }
+                } catch { }
+            }
+        } catch { }
+        return resultado;
     }
     public static void DefinirPadrao(string id) {
         var pc = (IPolicyConfigIlha)(new PolicyConfigIlha());
@@ -689,6 +741,20 @@ function Ler-EmUso([string]$recurso) {
     return $nomes.ToArray()
 }
 
+# Nome do programa (processo) a partir do id do player: "Spotify.exe" -> Spotify, "Chrome" -> chrome,
+# app da loja "SpotifyAB.SpotifyMusic_xxx!Spotify" -> Spotify, "MSEdge" -> msedge
+function Processo-DoPlayer([string]$aumid) {
+    if (-not $aumid) { return '' }
+    $n = $aumid
+    if ($n -match '!') { $n = ($n -split '!')[-1] }
+    $n = $n -replace '\.exe$', ''
+    if ($n -match '^(?i)chrome') { return 'chrome' }
+    if ($n -match '^(?i)msedge') { return 'msedge' }
+    if ($n -match '^(?i)(firefox|opera|brave|vivaldi)') { return $Matches[1].ToLower() }
+    if ($n -match '[\\/]') { $n = [System.IO.Path]::GetFileNameWithoutExtension($n) }
+    return $n
+}
+
 function Executar($comando) {
     $sessao = $null
     if ($gerente) {
@@ -716,6 +782,17 @@ function Executar($comando) {
         'dispositivos' { Enviar-Dispositivos }
         'privacidade' {
             $obj = [ordered]@{ tipo = 'privacidade'; mic = @(Ler-EmUso 'microphone'); cam = @(Ler-EmUso 'webcam') }
+            [Console]::Out.WriteLine((ConvertTo-Json -InputObject $obj -Compress))
+            [Console]::Out.Flush()
+        }
+        'volapp' {
+            # volume só do app que está tocando a música (vazio = só ler; "+10"/"-10" = relativo)
+            $nome = if ($sessao) { Processo-DoPlayer ([string]$sessao.SourceAppUserModelId) } else { '' }
+            $nivel = -1; $rel = $false
+            if ($arg -match '^([+-])(\d{1,3})$') { $rel = $true; $nivel = [int]$Matches[2]; if ($Matches[1] -eq '-') { $nivel = -$nivel } }
+            elseif ($arg -match '^\d{1,3}$') { $nivel = [int]$arg }
+            $v = if ($nome) { [AudioIlha]::VolumeDoApp($nome, $nivel, $rel) } else { -1 }
+            $obj = [ordered]@{ tipo = 'volapp'; app = $nome; nivel = $v }
             [Console]::Out.WriteLine((ConvertTo-Json -InputObject $obj -Compress))
             [Console]::Out.Flush()
         }
