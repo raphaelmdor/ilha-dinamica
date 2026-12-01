@@ -1,11 +1,7 @@
-## Novidades da 5.15.0
+## Novidades da 5.15.1: volume da música na capa
 
-**Volume só da música**
-- Novo controle 🎵 no painel, entre o volume e o brilho. Ele muda só o volume do app que está tocando (Spotify, Chrome, Edge…), e o resto do PC continua igual. Aparece quando há música tocando.
-- Por voz: "ilha, abaixa a música", "aumenta a música", "volume da música trinta".
-
-**Voz mais rápida**
-- Se o reconhecimento caprichado demorar, a ilha não fica mais esperando: em até 3,5 s ela segue com o reconhecimento rápido.
-- A placa de vídeo é preparada uma vez, 1 minuto e meio depois de abrir a ilha, em prioridade baixa. A primeira preparação do dia leva quase 1 minuto e antes acontecia justo quando você falava. Isso deixava o "abrir Spotify" com 40 s de espera.
-- Enquanto se prepara, a placa de vídeo não rouba mais o processador do reconhecimento.
-- Saiu a segunda tentativa lenta que acontecia quando o reconhecimento passava do tempo.
+- **Medidor na capa:** o volume só da música agora é uma barrinha vertical colada na capa do álbum, que enche de baixo para cima na cor da própria capa.
+- **Arraste a barrinha** ou **role a rodinha do mouse em cima da capa** para mudar o volume. Enquanto você mexe, a capa escurece e mostra o volume grande por cima.
+- **Clique no volume em cima da capa** para silenciar só a música, e clique de novo para voltar. Silenciada, a capa fica acinzentada para você lembrar.
+- O painel de controles voltou a ter só o volume geral e o brilho.
+- Inclui a 5.15.0: voz mais rápida e volume só da música por voz ("ilha, abaixa a música").

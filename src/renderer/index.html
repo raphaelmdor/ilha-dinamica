@@ -68,7 +68,15 @@
               <button class="pa-fechar" id="fecharAudio" aria-label="Fechar">×</button>
             </div>
             <div class="midia" id="blocoMidia">
-              <div class="capa-grande" id="capaGrande"></div>
+              <div class="capa-wrap" id="capaWrap">
+                <div class="capa-grande" id="capaGrande"></div>
+                <!-- volume só da música: um medidor colado na capa (arraste, ou role a rodinha em cima da capa) -->
+                <button class="vb-sobre" id="vbSobre" title="Clique para silenciar só a música" aria-label="Silenciar a música">
+                  <svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="vm-onda1" d="M15.5 9.2a4 4 0 0 1 0 5.6l-1.4-1.4a2 2 0 0 0 0-2.8z"/><path class="vm-onda2" d="M18.3 6.4a8 8 0 0 1 0 11.2l-1.4-1.4a6 6 0 0 0 0-8.4z"/><path class="vm-x" d="m15 9.4 1.1-1.1 2.1 2.1 2.1-2.1 1.1 1.1-2.1 2.1 2.1 2.1-1.1 1.1-2.1-2.1-2.1 2.1L15 13.6l2.1-2.1z"/></svg>
+                  <span id="vbTexto">100%</span>
+                </button>
+                <div class="vb" id="vbMusica" role="slider" aria-label="Volume da música" aria-valuemin="0" aria-valuemax="100" title="Volume da música"><i></i><b></b></div>
+              </div>
               <div class="info">
                 <div class="titulo" id="titulo">Nada tocando</div>
                 <div class="artista" id="artista">Diga "ilha, ajuda" para ver os comandos</div>
@@ -109,11 +117,6 @@
             <svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg>
             <input type="range" id="slVolume" min="0" max="100" value="50" aria-label="Volume">
             <span class="pct" id="pctVolume">50%</span>
-          </label>
-          <label class="slider" id="linhaMusica" title="Volume da música" hidden>
-            <svg viewBox="0 0 24 24"><path d="M10 3h10v12.5a3.5 3.5 0 1 1-2-3.2V7h-6v10.5a3.5 3.5 0 1 1-2-3.2z"/></svg>
-            <input type="range" id="slMusica" min="0" max="100" value="100" aria-label="Volume da música">
-            <span class="pct" id="pctMusica">100%</span>
           </label>
           <div id="brilhos" class="brilhos">
             <label class="slider indisponivel" title="Seu monitor não aceita ajuste de brilho pelo Windows (ative DDC/CI no menu do monitor)">

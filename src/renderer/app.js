@@ -794,6 +794,7 @@ function atualizarMidia(m) {
     if (m.capa !== estado.capaUrl) {
       estado.capaUrl = m.capa;
       $('capaGrande').style.backgroundImage = `url("${m.capa}")`;
+      atualizarCorDaCapa(m.capa);
       $('capaMini').style.backgroundImage = `url("${m.capa}")`;
       // a capa anterior (às vezes 250 KB) não fica guardada no cache de imagens
       clearTimeout(timerLiberarMemoria);
@@ -803,6 +804,7 @@ function atualizarMidia(m) {
     estado.chaveCapa = chave;
   } else if (chave !== estado.chaveCapa) {
     $('capaGrande').style.backgroundImage = '';
+    atualizarCorDaCapa('');
     $('capaMini').style.backgroundImage = '';
     estado.capaUrl = '';
     ilha.classList.remove('com-capa');
@@ -1467,20 +1469,64 @@ function ligarSlider(el, enviar) {
 }
 ligarSlider(slVolume, enviarVolume);
 
-// Volume só da música: mexe no volume do app que está tocando (Spotify, navegador…), não no do PC
-const slMusica = $('slMusica');
+// Volume só da música: mexe no volume do app que está tocando (Spotify, navegador…), não no do PC.
+// Fica num medidor colado na capa: arraste a barrinha ou role a rodinha em cima da capa.
 const NOMES_PLAYER = { spotify: 'Spotify', chrome: 'Chrome', msedge: 'Edge', firefox: 'Firefox', opera: 'Opera', brave: 'Brave', vivaldi: 'Vivaldi' };
+const capaWrap = $('capaWrap'), vbMusica = $('vbMusica');
+let volMusica = 100, volMusicaAntesDoMudo = 60, arrastandoVb = false, timerMexendoVb = null;
 let avisarVolumeMusica = false;
-ligarSlider(slMusica, (v) => { ultimoToque.musica = Date.now(); api.sistema(`volapp ${v}`); });
+function desenharVolMusica() {
+  vbMusica.style.setProperty('--n', volMusica + '%');
+  vbMusica.setAttribute('aria-valuenow', volMusica);
+  trocar($('vbTexto'), 'textContent', volMusica + '%');
+  capaWrap.dataset.nivel = volMusica === 0 ? 'mudo' : volMusica < 34 ? 'baixo' : volMusica < 67 ? 'medio' : 'alto';
+}
+function mostrarVolNaCapa() {
+  capaWrap.classList.add('mexendo');
+  clearTimeout(timerMexendoVb);
+  timerMexendoVb = setTimeout(() => { if (!arrastandoVb) capaWrap.classList.remove('mexendo'); }, 1100);
+}
+function definirVolMusica(v) {
+  v = Math.max(0, Math.min(100, Math.round(v)));
+  mostrarVolNaCapa();
+  if (v === volMusica) return;
+  volMusica = v;
+  ultimoToque.musica = Date.now();
+  desenharVolMusica();
+  api.sistema(`volapp ${v}`);
+}
+const volDoMouse = (e) => { const r = vbMusica.getBoundingClientRect(); return ((r.bottom - e.clientY) / r.height) * 100; };
+vbMusica.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  e.preventDefault(); e.stopPropagation();
+  arrastandoVb = true; capaWrap.classList.add('arrastando');
+  definirInterativo(true);
+  try { vbMusica.setPointerCapture(e.pointerId); } catch { /* ignora */ }
+  definirVolMusica(volDoMouse(e));
+});
+vbMusica.addEventListener('pointermove', (e) => { if (arrastandoVb) definirVolMusica(volDoMouse(e)); });
+const soltarVb = () => { if (!arrastandoVb) return; arrastandoVb = false; capaWrap.classList.remove('arrastando'); mostrarVolNaCapa(); };
+vbMusica.addEventListener('pointerup', soltarVb);
+vbMusica.addEventListener('pointercancel', soltarVb);
+vbMusica.addEventListener('lostpointercapture', soltarVb);
+// rodinha em cima da capa ou da barrinha: sobe/desce de 5 em 5 (não troca a página do painel)
+capaWrap.addEventListener('wheel', (e) => {
+  if (capaWrap.hidden || !capaWrap.classList.contains('com-vol')) return;
+  e.preventDefault(); e.stopPropagation();
+  definirVolMusica(volMusica + (e.deltaY < 0 ? 5 : -5));
+}, { passive: false });
+// clique no volume em cima da capa: silencia só a música (2º clique devolve o volume de antes)
+$('vbSobre').addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (volMusica > 0) { volMusicaAntesDoMudo = volMusica; definirVolMusica(0); } else definirVolMusica(volMusicaAntesDoMudo || 60);
+});
 api.on('volapp', (d) => {
-  const linha = $('linhaMusica');
   const tem = typeof d?.nivel === 'number' && d.nivel >= 0;
-  linha.hidden = !tem;
+  capaWrap.classList.toggle('com-vol', tem);
   if (tem) {
     const nome = NOMES_PLAYER[String(d.app).toLowerCase()] || d.app;
-    linha.title = `Volume do ${nome} (só a música, o resto do PC continua igual)`;
-    if (arrastando !== slMusica && Date.now() - (ultimoToque.musica || 0) > 1200) slMusica.value = d.nivel;
-    pintarSlider(slMusica);
+    vbMusica.title = `Volume do ${nome}: arraste, ou role a rodinha em cima da capa (só a música; o resto do PC continua igual)`;
+    if (!arrastandoVb && Date.now() - (ultimoToque.musica || 0) > 1200) { volMusica = d.nivel; desenharVolMusica(); }
   }
   if (avisarVolumeMusica) {
     avisarVolumeMusica = false;
@@ -1488,7 +1534,41 @@ api.on('volapp', (d) => {
     else aviso('Nenhuma música tocando', 'Dê play e peça de novo', { icone: '🎵', ms: 2200 });
   }
 });
-function pedirVolumeMusica() { if (estado.midia?.ativo) api.sistema('volapp'); else $('linhaMusica').hidden = true; }
+function pedirVolumeMusica() { if (estado.midia?.ativo) api.sistema('volapp'); else capaWrap.classList.remove('com-vol'); }
+// cor da capa do álbum: a barrinha do volume da música ganha a cor da música que está tocando
+function corDaCapa(url) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const c = document.createElement('canvas'); c.width = c.height = 24;
+        const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, 24, 24);
+        const px = x.getImageData(0, 0, 24, 24).data;
+        let melhor = null, nota = -1;
+        for (let i = 0; i < px.length; i += 4) {
+          const [r, g, b] = [px[i], px[i + 1], px[i + 2]];
+          const max = Math.max(r, g, b), min = Math.min(r, g, b);
+          const sat = max ? (max - min) / max : 0, luz = max / 255;
+          const n = sat * 1.4 + (luz > 0.35 ? luz : 0) - (luz > 0.97 && sat < 0.1 ? 1 : 0); // viva e clara, sem branco puro
+          if (n > nota) { nota = n; melhor = [r, g, b]; }
+        }
+        if (!melhor || nota < 0.55) { resolve(null); return; }
+        // clareia um pouco se for escura, para aparecer no fundo preto
+        const m = Math.max(...melhor); const k = m < 170 ? 170 / Math.max(1, m) : 1;
+        resolve(`rgb(${melhor.map((v) => Math.min(255, Math.round(v * k))).join(',')})`);
+      } catch { resolve(null); }
+    };
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
+let capaDaCor = '';
+function atualizarCorDaCapa(url) {
+  if (url === capaDaCor) return;
+  capaDaCor = url;
+  if (!url) { ilha.style.removeProperty('--cor-capa'); return; }
+  corDaCapa(url).then((cor) => { if (capaDaCor !== url) return; if (cor) ilha.style.setProperty('--cor-capa', cor); else ilha.style.removeProperty('--cor-capa'); });
+}
 $('tgWifi').addEventListener('click', () => api.sistema('wifi toggle'));
 $('tgBt').addEventListener('click', () => api.sistema('bt toggle'));
 $('tgMudo').addEventListener('click', () => api.sistema('mudo toggle'));

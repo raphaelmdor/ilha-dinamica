@@ -1749,5 +1749,44 @@ html.pausada *, html.pausada *::before, html.pausada *::after { animation-play-s
 .ilha:not([data-estado="expandida"]) .vista-expandida,
 .ilha:not([data-estado="expandida"]) .vista-expandida * { animation-play-state: paused !important; }
 
-/* controle de volume da música (aparece só quando algo está tocando) */
-.slider[hidden] { display: none !important; }
+/* ---- Volume só da música: um medidor vertical colado na capa do álbum ---- */
+.capa-wrap { position: relative; flex: none; display: flex; align-items: stretch; gap: 6px; --cor-vm: var(--cor-capa, var(--destaque)); }
+.capa-grande { transition: filter 0.2s ease; }
+.vb {
+  position: relative; flex: none; width: 4px; border-radius: 3px; background: rgba(255, 255, 255, 0.12);
+  cursor: ns-resize; touch-action: none; transition: width 0.18s ease;
+}
+.capa-wrap:not(.com-vol) .vb, .capa-wrap:not(.com-vol) .vb-sobre { display: none; }
+/* área de toque maior que a barrinha fininha */
+.vb::before { content: ''; position: absolute; inset: -2px -6px; }
+.vb i {
+  position: absolute; left: 0; right: 0; bottom: 0; height: var(--n, 100%); border-radius: inherit;
+  background: linear-gradient(to top, color-mix(in srgb, var(--cor-vm) 70%, transparent), var(--cor-vm));
+  box-shadow: 0 0 6px color-mix(in srgb, var(--cor-vm) 50%, transparent);
+  transition: height 0.12s ease-out;
+}
+.vb b {
+  position: absolute; left: 50%; bottom: var(--n, 100%); translate: -50% 50%; width: 0; height: 0; border-radius: 50%;
+  background: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--cor-vm) 45%, transparent), 0 1px 4px rgba(0, 0, 0, 0.5);
+  transition: width 0.18s ease, height 0.18s ease, bottom 0.12s ease-out;
+}
+.capa-wrap:is(:has(.vb:hover), .mexendo, .arrastando) .vb { width: 7px; }
+.capa-wrap:is(:has(.vb:hover), .arrastando) .vb b { width: 11px; height: 11px; }
+/* o volume aparece grande em cima da capa enquanto você mexe */
+.vb-sobre {
+  position: absolute; left: 0; top: 0; width: calc(52px * var(--escala)); height: 100%; border: 0; padding: 0;
+  display: flex; align-items: center; justify-content: center; gap: 3px; border-radius: 12px;
+  background: none; color: #fff; font: inherit; font-weight: 800; font-size: 13px; font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6); opacity: 0; pointer-events: none; cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+.vb-sobre svg { width: 15px; height: 15px; fill: currentColor; overflow: visible; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6)); }
+.vb-sobre path { transition: opacity 0.25s, transform 0.25s; transform-origin: 12px 12px; }
+.capa-wrap[data-nivel="mudo"] .vm-onda1, .capa-wrap[data-nivel="mudo"] .vm-onda2, .capa-wrap[data-nivel="baixo"] .vm-onda2 { opacity: 0; transform: scale(0.6); }
+.capa-wrap:not([data-nivel="mudo"]) .vm-x { opacity: 0; transform: scale(0.4); }
+.capa-wrap[data-nivel="mudo"] .vb-sobre { color: #ff8a8a; }
+.capa-wrap:is(:has(.vb:hover), :has(.vb-sobre:hover), .mexendo, .arrastando) .capa-grande { filter: brightness(0.5); }
+.capa-wrap:is(:has(.vb:hover), :has(.vb-sobre:hover), .mexendo, .arrastando) .vb-sobre { opacity: 1; pointer-events: auto; }
+/* sem som na música: a capa fica um pouco apagada, para você lembrar */
+.capa-wrap.com-vol[data-nivel="mudo"] .capa-grande { filter: grayscale(0.7) brightness(0.7); }
+.capa-wrap[data-nivel="mudo"] .vb i { box-shadow: none; opacity: 0; }
