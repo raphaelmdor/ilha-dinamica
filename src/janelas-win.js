@@ -68,6 +68,9 @@ function iniciar(log = () => {}, handlePropria = null) {
       w.PMC_SIZE = koffi.sizeof(PMC);
       w.GetProcessMemoryInfo = psapi.func('__stdcall', 'GetProcessMemoryInfo', 'bool', ['void *', koffi.inout(koffi.pointer(PMC)), 'uint32']);
       w.EmptyWorkingSet = psapi.func('__stdcall', 'EmptyWorkingSet', 'bool', ['void *']);
+      // para saber se um app usa gráficos 3D (DirectX/Vulkan) — sinal de jogo
+      w.EnumProcessModulesEx = psapi.func('__stdcall', 'EnumProcessModulesEx', 'bool', ['void *', 'void *', 'uint32', koffi.out(koffi.pointer('uint32')), 'uint32']);
+      w.GetModuleBaseNameW = psapi.func('__stdcall', 'GetModuleBaseNameW', 'uint32', ['void *', 'uint64', 'void *', 'uint32']);
     } catch { /* sem leitura de memória */ }
     w.SHQueryUserNotificationState = shell32.func('__stdcall', 'SHQueryUserNotificationState', 'long', [koffi.out(koffi.pointer('int'))]);
     try {
@@ -153,6 +156,7 @@ function infoProcesso(h) {
   try {
     const pid = [0];
     w.GetWindowThreadProcessId(h, pid);
+    info.pid = pid[0] || 0;
     const proc = pid[0] ? w.OpenProcess(0x1000, false, pid[0]) : null; // PROCESS_QUERY_LIMITED_INFORMATION
     if (!proc) {
       info.protegido = true;
@@ -166,6 +170,46 @@ function infoProcesso(h) {
   if (cacheExe.size > 300) cacheExe.clear();
   cacheExe.set(chave, info);
   return info;
+}
+
+// O app carrega bibliotecas de jogo? DirectX 12/9 ou Vulkan já bastam; DirectX 11 é usado por muito
+// programa comum, então só conta junto com leitura de controle (XInput/DirectInput/GameInput).
+// Lê a lista de bibliotecas do processo uma vez (e de novo a cada 5 s enquanto der "não", porque o jogo
+// abre a janela antes de carregar os gráficos). Só é chamado para app em tela cheia que ninguém reconheceu.
+const DLL_3D_FORTE = new Set(['d3d12.dll', 'd3d9.dll', 'vulkan-1.dll']);
+const DLL_CONTROLE = new Set(['xinput1_4.dll', 'xinput1_3.dll', 'xinput9_1_0.dll', 'dinput8.dll', 'gameinput.dll']);
+const cache3D = new Map();
+function usaGraficos3D(pid) {
+  if (!w || !w.EnumProcessModulesEx || !pid) return false;
+  const agora = Date.now();
+  const c = cache3D.get(pid);
+  if (c && (c.sim || agora - c.quando < 5000)) return c.sim;
+  let sim = false;
+  try {
+    const proc = w.OpenProcess(0x0410, false, pid); // PROCESS_QUERY_INFORMATION | PROCESS_VM_READ
+    if (proc) {
+      const mods = Buffer.alloc(8 * 2048);
+      const precisa = [0];
+      if (w.EnumProcessModulesEx(proc, mods, mods.length, precisa, 3)) { // LIST_MODULES_ALL
+        const n = Math.min(2048, Math.floor(precisa[0] / 8));
+        const nome = Buffer.alloc(520);
+        let d3d11 = false, controle = false;
+        for (let i = 0; i < n && !sim; i++) {
+          const len = w.GetModuleBaseNameW(proc, mods.readBigUInt64LE(i * 8), nome, 260);
+          if (!len) continue;
+          const nm = nome.toString('utf16le', 0, len * 2).toLowerCase();
+          if (DLL_3D_FORTE.has(nm)) sim = true;
+          else if (nm === 'd3d11.dll') d3d11 = true;
+          else if (DLL_CONTROLE.has(nm)) controle = true;
+          if (d3d11 && controle) sim = true;
+        }
+      }
+      w.CloseHandle(proc);
+    }
+  } catch { /* sem acesso (anti-cheat): fica com as outras regras */ }
+  if (cache3D.size > 200) cache3D.clear();
+  cache3D.set(pid, { sim, quando: agora });
+  return sim;
 }
 
 function telaCheiaExclusiva() {
@@ -294,4 +338,5 @@ function focarJanela(hwnd) {
   } catch { return false; }
 }
 
-module.exports = { iniciar, estadoPrimeiroPlano, telaCheiaExclusiva, memoriaDoProcesso, aliviarMemoria, botaoMouseApertado, vkDaPosicao, posicaoConhecida, teclaApertada, seqAreaTransferencia, trazerParaFrente, janelaDaFrente, focarJanela };
+module.exports = {
+  usaGraficos3D, iniciar, estadoPrimeiroPlano, telaCheiaExclusiva, memoriaDoProcesso, aliviarMemoria, botaoMouseApertado, vkDaPosicao, posicaoConhecida, teclaApertada, seqAreaTransferencia, trazerParaFrente, janelaDaFrente, focarJanela };

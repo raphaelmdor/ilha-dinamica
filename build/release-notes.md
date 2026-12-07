@@ -1,7 +1,7 @@
-## Novidades da 5.15.1: volume da música na capa
+## Novidades da 5.15.2: a ilha some em mais jogos
 
-- **Medidor na capa:** o volume só da música agora é uma barrinha vertical colada na capa do álbum, que enche de baixo para cima na cor da própria capa.
-- **Arraste a barrinha** ou **role a rodinha do mouse em cima da capa** para mudar o volume. Enquanto você mexe, a capa escurece e mostra o volume grande por cima.
-- **Clique no volume em cima da capa** para silenciar só a música, e clique de novo para voltar. Silenciada, a capa fica acinzentada para você lembrar.
-- O painel de controles voltou a ter só o volume geral e o brilho.
-- Inclui a 5.15.0: voz mais rápida e volume só da música por voz ("ilha, abaixa a música").
+- **FiveM, RedM, alt:V e RAGE MP** agora são reconhecidos como jogo, e a ilha some durante a partida.
+- **Microsoft Flight Simulator** (Steam, Xbox app e Microsoft Store) também.
+- **Jogos da Unreal Engine** e jogos instalados em pastas "Games" ou "Jogos" são reconhecidos pelo nome e pela pasta.
+- **Detector de gráficos 3D:** um app que ocupa a tela toda e usa gráficos de jogo (DirectX 12/9, Vulkan, ou DirectX 11 com controle) é tratado como jogo, mesmo que nenhuma lista o conheça.
+- Se ainda assim algum jogo escapar, marque-o como jogo no menu da ilha na bandeja do Windows.

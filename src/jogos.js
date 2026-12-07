@@ -27,7 +27,15 @@ const PASTAS_DE_JOGOS = [
   /\\ubisoft( game launcher)?\\games\\/i, /\\gog galaxy\\games\\/i, /\\gog games\\/i,
   /\\rockstar games\\/i, /\\program files\\windowsapps\\.*(game|xbox)/i, /\\minecraft/i,
   /\\roblox\\versions\\/i, /\\garena\\/i, /\\wargaming/i, /\\hoyoplay\\games\\/i, /\\genshin impact/i,
+  /\\steamlibrary\\/i, /\\(games|jogos)\\/i,
+  // GTA RP e mods (FiveM, RedM, alt:V, RAGE MP)
+  /\\fivem(\.app)?\\/i, /\\redm(\.app)?\\/i, /\\alt[-_ ]?v\\/i, /\\rage ?mp\\/i,
+  // Flight Simulator (Steam, Xbox app e Microsoft Store)
+  /microsoft flight simulator/i, /\\windowsapps\\microsoft\.(limitless|flightsimulator|flightdashboard)/i,
 ];
+
+// Nomes de executável típicos de jogo (Unreal Engine, GTA/FiveM, simuladores...)
+const NOMES_DE_JOGO = /(gtaprocess|^gta5|^gtav|^fivem|^redm|flightsimulator|-win64-shipping\.exe$|-wingdk-shipping\.exe$|_shipping\.exe$)/i;
 
 // Apps que nunca são jogo, mesmo em tela cheia (vídeos, apresentações, navegador...)
 const NUNCA_JOGO = new Set([
@@ -44,7 +52,7 @@ const NUNCA_JOGO = new Set([
  * @param {{jogosExtras?:string[], naoJogos?:string[]}} config
  * @returns {{jogo:boolean, motivo:string}}
  */
-function ehJogo(info, config = {}) {
+function ehJogo(info, config = {}, usaGraficos3D = null) {
   if (!info) return { jogo: false, motivo: '' };
   const exe = String(info.exe || '').toLowerCase();
   const nome = exe ? path.win32.basename(exe) : '';
@@ -64,6 +72,11 @@ function ehJogo(info, config = {}) {
   if (NUNCA_JOGO.has(nome)) return { jogo: false, motivo: '' };
   if (listaGameBar.has(exe)) return { jogo: true, motivo: `${nome} (Game Bar)` };
   if (PASTAS_DE_JOGOS.some((re) => re.test(exe))) return { jogo: true, motivo: `${nome} (pasta de jogos)` };
+  if (NOMES_DE_JOGO.test(nome)) return { jogo: true, motivo: `${nome} (nome de jogo)` };
+  // Última tentativa: app ocupando a tela toda e usando gráficos 3D de jogo (DirectX/Vulkan + controle)
+  if (info.modo === 'cheia' && info.pid && usaGraficos3D && usaGraficos3D(info.pid)) {
+    return { jogo: true, motivo: `${nome} (tela cheia com gráficos 3D)` };
+  }
   return { jogo: false, motivo: '' };
 }
 

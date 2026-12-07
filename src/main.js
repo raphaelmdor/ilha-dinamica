@@ -2052,7 +2052,7 @@ function medirDesempenho() {
         if (!info) return;
 
         // Jogo aberto? Some depois de 0,5 s; volta 1,5 s depois de sair (evita piscar em telas de carregamento)
-        const { jogo, motivo } = config.esconderEmJogos === false ? { jogo: false } : jogos.ehJogo(info, config);
+        const { jogo, motivo } = config.esconderEmJogos === false ? { jogo: false } : jogos.ehJogo(info, config, janelasWin.usaGraficos3D);
         const agora = Date.now();
         // a própria ilha na frente (aberta por cima do jogo) não quer dizer que o jogo acabou
         const souEu = info.exe && path.win32.basename(info.exe).toLowerCase() === path.basename(process.execPath).toLowerCase();
