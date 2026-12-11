@@ -51,9 +51,19 @@ $asTaskGenerico = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-
     $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'
 })[0]
 
+$ultimoErroAsync = ''
 function Aguardar($operacao, [Type]$tipo) {
     $tarefa = $asTaskGenerico.MakeGenericMethod($tipo).Invoke($null, @($operacao))
-    $null = $tarefa.Wait(5000)
+    # Nunca trava nem derruba quem chamou: se o app (ex.: Media Player trocando de faixa) demorar ou
+    # falhar, devolve $null e guarda o motivo para o log
+    try {
+        if (-not $tarefa.Wait(5000)) { $script:ultimoErroAsync = 'demorou mais de 5 s'; return $null }
+    } catch {
+        $e = $_.Exception
+        while ($e.InnerException) { $e = $e.InnerException }
+        $script:ultimoErroAsync = [string]$e.Message
+        return $null
+    }
     return $tarefa.Result
 }
 
@@ -602,7 +612,7 @@ function Diagnosticar {
             try { $st = [string]$x.GetPlaybackInfo().PlaybackStatus } catch { $st = 'erro' }
             try {
                 $p = Aguardar ($x.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
-                if ($p) { $t = [string]$p.Title; $a = [string]$p.Artist; $th = if ($p.Thumbnail) { 'capa' } else { 'sem capa' } } else { $t = '(sem props)' }
+                if ($p) { $t = [string]$p.Title; $a = [string]$p.Artist; $th = if ($p.Thumbnail) { 'capa' } else { 'sem capa' } } else { $t = "(sem props: $script:ultimoErroAsync)" }
             } catch { $t = '(erro props)' }
             $partes += "$([string]$x.SourceAppUserModelId) [$st] '$t' / '$a' ($th) ruido=$(Eh-Ruido $x)"
         }
@@ -673,7 +683,23 @@ function Enviar-Estado {
         $info = $sessao.GetPlaybackInfo()
         # sem título no meio da troca de música: espera a música nova em vez de piscar "nada tocando"
         if (-not ($props -and $props.Title) -and ((Get-Date) - $script:fixaTocouEm).TotalSeconds -lt 8) { return }
+        # Tocando, mas o app não contou qual é a música (o Media Player às vezes falha nisso): mostra mesmo
+        # assim, com o nome do player e os controles; a cada segundo tenta ler a música de novo
+        if (-not ($props -and $props.Title) -and $info -and [string]$info.PlaybackStatus -eq 'Playing') {
+            $app = [string]$sessao.SourceAppUserModelId
+            $estado.ativo = $true
+            $estado.titulo = if ($app -match '(?i)zunemusic|media\.player') { 'Media Player' } elseif ($app -match '!') { ($app -split '!')[-1] } else { $app -replace '\.exe$', '' }
+            $estado.artista = 'Tocando agora'
+            $estado.app = $app
+            $estado.status = 'Playing'
+            if ($script:avisouSemNome -ne $app) {
+                $script:avisouSemNome = $app
+                [Console]::Out.WriteLine((@{ tipo = 'log'; msg = "mídia: $app tocando sem informar a música ($script:ultimoErroAsync)" } | ConvertTo-Json -Compress))
+                [Console]::Out.Flush()
+            }
+        }
         if ($props -and $props.Title) {
+            $script:avisouSemNome = ''
             $estado.ativo = $true
             $estado.titulo = [string]$props.Title
             $estado.artista = [string]$props.Artist
