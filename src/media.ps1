@@ -583,7 +583,12 @@ function Eh-Ruido($x) {
             return $true
         }
         if ($t -match '(?i)whatsapp') { return $true }
-        if (-not $a -and $t -match '^(?i)(https?://)?[a-z0-9-]+(\.[a-z0-9-]+)+(/\S*)?$') { return $true }
+        # "título = endereço do site" só vale para navegador: no Media Player, uma música sem tags
+        # aparece com o nome do arquivo (ex.: "ogum-na-guerra.mp3") e NÃO é ruído
+        $app = [string]$x.SourceAppUserModelId
+        $ehNavegador = $app -match '(?i)(chrome|msedge|firefox|opera|brave|vivaldi|_crx_)'
+        $ehArquivoDeSom = $t -match '(?i)\.(mp3|m4a|aac|flac|wav|ogg|opus|wma|alac|aiff?|mp4|mkv|webm|avi)$'
+        if ($ehNavegador -and -not $ehArquivoDeSom -and -not $a -and $t -match '^(?i)(https?://)?[a-z0-9-]+(\.[a-z0-9-]+)+(/\S*)?$') { return $true }
     } catch { }
     return $false
 }
@@ -746,6 +751,7 @@ function Ler-EmUso([string]$recurso) {
 function Processo-DoPlayer([string]$aumid) {
     if (-not $aumid) { return '' }
     $n = $aumid
+    if ($n -match '(?i)zunemusic|zunevideo|Microsoft\.Media\.Player') { return 'Microsoft.Media.Player' }   # Media Player do Windows
     if ($n -match '!') { $n = ($n -split '!')[-1] }
     $n = $n -replace '\.exe$', ''
     if ($n -match '^(?i)chrome') { return 'chrome' }
@@ -912,6 +918,25 @@ function Vigiar-Saida {
     if ($nome) { $script:saidaVista = $nome }
 }
 $cicloVigia = 0
+$cicloGerente = 0
+
+# Quando a ilha abre junto com o Windows, às vezes o serviço de mídia ainda não está pronto e a lista de
+# players fica vazia para sempre. Se ficar vazia, pede a lista de novo de tempos em tempos (é barato).
+function Renovar-Gerente {
+    try {
+        $novo = Aguardar ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) `
+            ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
+        if ($novo) {
+            $antes = 0; try { $antes = @($script:gerente.GetSessions()).Count } catch { }
+            $depois = @($novo.GetSessions()).Count
+            $script:gerente = $novo
+            if ($depois -gt $antes) {
+                [Console]::Out.WriteLine((@{ tipo = 'log'; msg = "mídia: lista de players renovada ($depois player(s) encontrados)" } | ConvertTo-Json -Compress))
+                [Console]::Out.Flush()
+            }
+        }
+    } catch { }
+}
 
 while ($true) {
     if ([EntradaIlha]::Acabou) { exit }   # o app fechou
@@ -959,6 +984,12 @@ while ($true) {
     $ciclo++
     $cicloDiag++
     if ($cicloDiag % 375 -eq 0) { Diagnosticar }   # ~30 s, só registra quando muda
+    $cicloGerente++
+    if ($cicloGerente -ge 190) {   # ~15 s: sem nenhum player na lista? pede de novo ao Windows
+        $cicloGerente = 0
+        $qtd = 0; try { $qtd = @($gerente.GetSessions()).Count } catch { $qtd = 0 }
+        if ($qtd -eq 0 -or -not $gerente) { Renovar-Gerente }
+    }
     if ($ciclo -ge 10) {   # mídia: ~1 vez por segundo
         $ciclo = 0
         try { Enviar-Estado } catch { }

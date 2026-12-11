@@ -1471,7 +1471,7 @@ ligarSlider(slVolume, enviarVolume);
 
 // Volume só da música: mexe no volume do app que está tocando (Spotify, navegador…), não no do PC.
 // Fica num medidor colado na capa: arraste a barrinha ou role a rodinha em cima da capa.
-const NOMES_PLAYER = { spotify: 'Spotify', chrome: 'Chrome', msedge: 'Edge', firefox: 'Firefox', opera: 'Opera', brave: 'Brave', vivaldi: 'Vivaldi' };
+const NOMES_PLAYER = { 'microsoft.media.player': 'Media Player', spotify: 'Spotify', chrome: 'Chrome', msedge: 'Edge', firefox: 'Firefox', opera: 'Opera', brave: 'Brave', vivaldi: 'Vivaldi' };
 const capaWrap = $('capaWrap'), vbMusica = $('vbMusica');
 let volMusica = 100, volMusicaAntesDoMudo = 60, arrastandoVb = false, timerMexendoVb = null;
 let avisarVolumeMusica = false;
