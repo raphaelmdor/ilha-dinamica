@@ -1,6 +1,6 @@
-## Novidades da 5.15.4: Media Player do Windows
+## Novidades da 5.15.5: vigia de cliques
 
-- **Media Player reconhecido:** quando o player do Windows falhava em dizer qual música estava tocando (comum ao trocar de faixa), a ilha desistia e mostrava "nada tocando". Agora ela mostra o Media Player com os controles e continua tentando ler a música a cada segundo.
-- **Músicas sem tags:** uma música sem artista, com o nome do arquivo no título, não é mais confundida com aviso de site.
-- **Lista de players que travava** ao abrir junto com o Windows: agora ela é pedida de novo a cada 15 s enquanto estiver vazia.
-- **Volume da música** (a barrinha ao lado da capa) agora funciona com o Media Player.
+- **A ilha se destrava sozinha:** às vezes, depois de entrar e sair de jogos, o Windows parava de entregar os cliques à ilha e só reiniciá-la resolvia. Agora o programa principal confere cada clique feito em cima da ilha:
+  - Se 2 cliques seguidos não chegarem, ele refaz o modo de clique da janela na hora.
+  - Se ainda assim continuar travada, ele recarrega a interface da ilha, o mesmo que reiniciar, só que sozinho e em menos de 1 segundo.
+- Cada destravada fica registrada no log, para encontrarmos a causa de vez.

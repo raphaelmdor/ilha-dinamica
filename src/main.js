@@ -1796,6 +1796,48 @@ ipcMain.on('interativo', (_e, sim) => {
   janela.setIgnoreMouseEvents(!sim, { forward: true });
   if (diagClique) log('Clique-diag: interativo', !!sim);
 });
+// ---- Vigia de cliques ----
+// O processo principal vê o botão do mouse (ele já lê o cursor para os olhinhos) e confere se o clique em cima
+// da ilha chegou na interface. Às vezes o Windows para de entregar os cliques à janela (vimos depois de entrar e
+// sair de jogo) e só reiniciar a ilha resolvia. Agora: 2 cliques perdidos seguidos -> refaz o modo de clique;
+// se continuar, recarrega a interface. Tudo vai para o log.
+let areaIlha = null, ultimoCliqueRecebido = 0, cliquesPerdidos = [], consertosClique = [];
+ipcMain.on('ilha:area', (_e, r) => { areaIlha = r && Number.isFinite(r.x) ? r : null; });
+ipcMain.on('clique:recebido', () => { ultimoCliqueRecebido = Date.now(); cliquesPerdidos = []; });
+function conferirClique(pos) {
+  if (!areaIlha || !janela || !janela.isVisible() || lancadorAberto) return;
+  const a = areaIlha;
+  if (pos.x < a.x - 2 || pos.x > a.x + a.w + 2 || pos.y < a.y - 2 || pos.y > a.y + a.h + 2) return;
+  const apertouEm = Date.now();
+  setTimeout(() => {
+    if (!janela || janela.isDestroyed() || ultimoCliqueRecebido >= apertouEm - 50) return;
+    const agora = Date.now();
+    cliquesPerdidos = cliquesPerdidos.filter((t) => agora - t < 20000);
+    cliquesPerdidos.push(agora);
+    if (cliquesPerdidos.length < 2) return;
+    cliquesPerdidos = [];
+    consertosClique = consertosClique.filter((t) => agora - t < 60000);
+    consertosClique.push(agora);
+    let estadoJanela = '';
+    try { estadoJanela = `focavel=${janela.isFocusable()} visivel=${janela.isVisible()} topo=${janela.isAlwaysOnTop()} foco=${janela.isFocused()}`; } catch { /* ok */ }
+    if (consertosClique.length >= 2) {
+      log(`Vigia de cliques: a ilha continuou sem receber cliques (${estadoJanela}) — recarregando a interface`);
+      consertosClique = [];
+      try { janela.webContents.reloadIgnoringCache(); } catch { /* ok */ }
+      setTimeout(() => { try { janela.setIgnoreMouseEvents(true, { forward: true }); } catch { /* ok */ } }, 800);
+      return;
+    }
+    log(`Vigia de cliques: 2 cliques em cima da ilha não chegaram (${estadoJanela}) — refazendo o modo de clique`);
+    try {
+      janela.setIgnoreMouseEvents(false);
+      janela.setIgnoreMouseEvents(true, { forward: true });
+      janela.setFocusable(false); semBarraDeTarefas();
+      janela.setAlwaysOnTop(true, 'screen-saver');
+      janela.webContents.send('janela:reexibida');
+    } catch { /* ok */ }
+    if (!diagClique) ligarDiagClique();
+  }, 450);
+}
 // Diagnóstico de cliques (por 10 minutos depois de abrir, ou depois de um jogo)
 let diagClique = false;
 function ligarDiagClique() { diagClique = true; setTimeout(() => { diagClique = false; }, 10 * 60 * 1000); }
@@ -2027,12 +2069,15 @@ function medirDesempenho() {
 
     // Manda a posição do mouse para os olhinhos seguirem (só quando muda)
     let ultimoCursor = '';
+    let botaoAntes = false;
     setInterval(() => {
       if (!janela || encerrando || janela.isDestroyed() || !visivel || (ocultaPorJogo && !mostrarMesmoEmJogo && !vozEmJogo)) return;
       const p = screen.getCursorScreenPoint();
       const b = janela.getBounds();
       const pos = { x: p.x - b.x, y: p.y - b.y, botao: janelasWin.botaoMouseApertado() };
       const chave = pos.x + ',' + pos.y + (pos.botao ? 'b' : '');
+      if (pos.botao && !botaoAntes) conferirClique(pos); // acabou de apertar: o clique vai chegar na ilha?
+      botaoAntes = pos.botao;
       if (chave === ultimoCursor) return;
       ultimoCursor = chave;
       janela.webContents.send('cursor', pos);

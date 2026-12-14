@@ -310,6 +310,22 @@ $('tgAudio').addEventListener('click', (e) => {
 });
 $('fecharAudio').addEventListener('click', (e) => { e.stopPropagation(); $('painelAudio').hidden = true; });
 
+// Vigia de cliques (no processo principal): ele vê o botão do mouse sendo apertado em cima da ilha e confere se
+// o clique chegou aqui. Se não chegar duas vezes seguidas, refaz o modo de clique da janela sozinho.
+document.addEventListener('pointerdown', (e) => { if (e.isTrusted) api.cliqueRecebido?.(); }, true);
+let areaEnviada = '';
+function enviarAreaIlha() {
+  // no tracinho do modo discreto os cliques passam de propósito para as abas: ali não há o que vigiar
+  const ignorar = ilha.classList.contains('discreta') && estado.vista === 'compacta';
+  const r = ilha.getBoundingClientRect();
+  const area = ignorar || !r.width ? null : { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
+  const chave = JSON.stringify(area);
+  if (chave === areaEnviada) return;
+  areaEnviada = chave;
+  api.areaIlha?.(area);
+}
+new ResizeObserver(() => requestAnimationFrame(enviarAreaIlha)).observe(ilha);
+new MutationObserver(() => requestAnimationFrame(enviarAreaIlha)).observe(ilha, { attributes: true, attributeFilter: ['class', 'data-estado'] });
 api.on('janela:reexibida', () => {
   estado.hover = false;
   estado.fixada = false;

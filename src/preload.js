@@ -25,6 +25,9 @@ contextBridge.exposeInMainWorld('ilhaAPI', {
   definirAudio: (id) => ipcRenderer.send('audio:padrao', String(id)),
   diagClique: (msg) => ipcRenderer.send('diag:clique', String(msg)),
   diagSempre: (msg) => ipcRenderer.send('diag:sempre', String(msg)),
+  // vigia de cliques: avisa o processo principal que um clique de verdade chegou, e onde a ilha está
+  cliqueRecebido: () => ipcRenderer.send('clique:recebido'),
+  areaIlha: (r) => ipcRenderer.send('ilha:area', r),
   prepararWhisper: () => ipcRenderer.send('whisper:preparar'),
   logVoz: (msg) => ipcRenderer.send('voz:log', String(msg)),
   // solta da memória o que a tela não usa mais (ex.: capas de músicas anteriores)
