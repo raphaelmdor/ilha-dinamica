@@ -168,6 +168,18 @@ export function interpretar(frase) {
   m = t.match(/(?:^| )(?:pesquisar|pesquisa|pesquise|procurar|procura|procure|buscar|busca|busque|google) (?:por |sobre )?(.+)$/);
   if (m) return { tipo: 'pesquisar', termo: m[1] };
 
+  // Microfone: volume e mudo
+  if (/(^| )(microfone|mic)( |$)/.test(t)) {
+    if (tem(t, 'desmutar', 'desmuta', 'desmute', 'ligar o microfone', 'liga o microfone', 'ativar o microfone', 'ativa o microfone', 'tirar do mudo', 'tira do mudo')) return { tipo: 'sistema', id: 'micmudo', valor: 'off' };
+    if (tem(t, 'mutar', 'muta', 'mute', 'silenciar', 'silencia', 'desligar o microfone', 'desliga o microfone', 'desativar', 'desativa', 'no mudo', 'mudo')) return { tipo: 'sistema', id: 'micmudo', valor: 'on' };
+    const n = lerNumero(t.split(' '));
+    const desce = tem(t, 'abaixa', 'abaixar', 'abaixe', 'diminui', 'diminuir', 'diminua', 'baixa', 'mais baixo');
+    const sobe = tem(t, 'aumenta', 'aumentar', 'aumente', 'sobe', 'subir', 'mais alto');
+    if (n !== null && n >= 0 && n <= 100 && !(desce || sobe)) return { tipo: 'sistema', id: 'micvol', valor: Math.round(n) };
+    if (desce) return { tipo: 'sistema', id: 'micvol', valor: '-' + (n !== null && n >= 5 && n <= 100 ? Math.round(n) : 15) };
+    if (sobe) return { tipo: 'sistema', id: 'micvol', valor: '+' + (n !== null && n >= 5 && n <= 100 ? Math.round(n) : 15) };
+  }
+
   // Volume só da música (o app que está tocando), sem mexer no volume geral do PC
   const falaDaMusica = /(volume|som) d[ao] (musica|spotify|player|youtube)/.test(t)
     || /(abaix|aument|diminu|sobe|subi|desce|baix)\w* (a |o )?(musica|spotify)( |$)/.test(t)
@@ -286,6 +298,7 @@ export const LISTA_AJUDA = [
   'bloquear computador · tirar print',
   'volume em cinquenta · brilho setenta',
   'volume da música trinta · abaixa a música',
+  'microfone em setenta · silenciar o microfone',
   'ligar wi-fi · desligar bluetooth · modo escuro',
   'nova tarefa comprar pão · anotar ligar pro João',
   'marcar 14:30 dentista · começar foco · abrir agenda',
@@ -300,6 +313,7 @@ const NUMEROS_FALADOS = ['zero', 'dez', 'vinte', 'trinta', 'quarenta', 'cinquent
 const COMANDOS_FIXOS = [
   'pausar', 'pausa', 'continuar', 'tocar', 'proxima', 'proxima musica', 'pular', 'anterior', 'musica anterior', 'voltar musica',
   'abaixar a musica', 'abaixa a musica', 'aumentar a musica', 'aumenta a musica', 'volume da musica',
+  'mutar o microfone', 'desmutar o microfone', 'volume do microfone', 'aumentar o microfone', 'abaixar o microfone',
   'aumentar volume', 'aumenta o volume', 'abaixar volume', 'abaixa o volume', 'diminuir volume', 'diminui o volume', 'mudo', 'silenciar', 'tirar do mudo',
   'ligar wifi', 'desligar wifi', 'ligar o wifi', 'desligar o wifi', 'ligar bluetooth', 'desligar bluetooth', 'ligar o bluetooth', 'desligar o bluetooth',
   'modo escuro', 'modo claro', 'trocar tema', 'que horas sao', 'que dia e hoje', 'bateria', 'o que esta tocando',

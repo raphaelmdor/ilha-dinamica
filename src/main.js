@@ -696,12 +696,12 @@ const pendentes = {};
 const timersSistema = {};
 function enviarSistema(cmd) {
   cmd = String(cmd);
-  const ok = /^(vol \d{1,3}|volapp( [+-]?\d{1,3})?|brilho( (wmi|\d{1,2}\.\d{1,2}))? \d{1,3}|(wifi|bt|mudo) (on|off|toggle)|estado)$/.test(cmd);
+  const ok = /^(vol \d{1,3}|micvol [+-]?\d{1,3}|micmudo (on|off|toggle)|volapp( [+-]?\d{1,3})?|brilho( (wmi|\d{1,2}\.\d{1,2}))? \d{1,3}|(wifi|bt|mudo) (on|off|toggle)|estado)$/.test(cmd);
   if (!ok || !ajudanteMidia) return false;
   const partes = cmd.split(' ');
   // cada tela tem a sua fila: mexer numa não atrasa a outra
   const tipo = partes[0] === 'brilho' ? 'brilho:' + (partes.length === 3 ? partes[1] : 'principal') : partes[0];
-  if (tipo === 'vol' || tipo.startsWith('brilho') || (tipo === 'volapp' && /^volapp \d/.test(cmd))) {
+  if (tipo === 'vol' || tipo.startsWith('brilho') || (tipo === 'volapp' && /^volapp \d/.test(cmd)) || (tipo === 'micvol' && /^micvol \d/.test(cmd))) {
     // Ao arrastar a barra: guarda só o último valor e envia em ritmo controlado
     pendentes[tipo] = cmd;
     if (!timersSistema[tipo]) {
@@ -709,7 +709,7 @@ function enviarSistema(cmd) {
         if (pendentes[tipo]) {
           escreverAjudante(pendentes[tipo]);
           pendentes[tipo] = null;
-          timersSistema[tipo] = setTimeout(enviar, tipo === 'vol' || tipo === 'volapp' ? 70 : 180);
+          timersSistema[tipo] = setTimeout(enviar, tipo === 'vol' || tipo === 'volapp' || tipo === 'micvol' ? 70 : 180);
         } else {
           timersSistema[tipo] = null;
         }
@@ -803,6 +803,11 @@ function executarAcao(acao) {
       return true;
     }
     case 'sistema':
+      if (acao.id === 'micvol') { // volume do microfone
+        const v = String(acao.valor);
+        return /^[+-]?\d{1,3}$/.test(v) ? enviarSistema(`micvol ${v}`) : false;
+      }
+      if (acao.id === 'micmudo' && ['on', 'off', 'toggle'].includes(acao.valor)) return enviarSistema(`micmudo ${acao.valor}`);
       if (acao.id === 'volapp') { // volume só da música
         const v = String(acao.valor);
         return /^[+-]?\d{1,3}$/.test(v) ? enviarSistema(`volapp ${v}`) : false;

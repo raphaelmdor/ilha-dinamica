@@ -185,10 +185,12 @@ public static class AudioIlha {
             return p;
         } catch { medidor = null; return 0; }
     }
-    static IAudioEndpointVolumeIlha Ponto() {
+    static IAudioEndpointVolumeIlha Ponto() { return Ponto(0); }
+    // fluxo 0 = saída (alto-falante/fone), 1 = entrada (microfone padrão)
+    static IAudioEndpointVolumeIlha Ponto(int fluxo) {
         var en = (IMMDeviceEnumeratorIlha)(new MMDeviceEnumeratorIlha());
         IMMDeviceIlha dev;
-        Marshal.ThrowExceptionForHR(en.GetDefaultAudioEndpoint(0, 1, out dev)); // eRender, eMultimedia
+        Marshal.ThrowExceptionForHR(en.GetDefaultAudioEndpoint(fluxo, fluxo == 1 ? 0 : 1, out dev)); // microfone: eConsole; saída: eMultimedia
         Guid iid = typeof(IAudioEndpointVolumeIlha).GUID;
         object o;
         Marshal.ThrowExceptionForHR(dev.Activate(ref iid, 23, IntPtr.Zero, out o));
@@ -328,6 +330,16 @@ public static class AudioIlha {
         for (int papel = 0; papel < 3; papel++) Marshal.ThrowExceptionForHR(pc.SetDefaultEndpoint(id, papel)); // console, multimídia, comunicação
     }
     public static bool Mudo() { bool m; Marshal.ThrowExceptionForHR(Ponto().GetMute(out m)); return m; }
+    // Microfone padrão do Windows: volume (0-100) e mudo
+    public static int VolumeMic() { float v; Marshal.ThrowExceptionForHR(Ponto(1).GetMasterVolumeLevelScalar(out v)); return (int)Math.Round(v * 100); }
+    public static void DefinirVolumeMic(int pct) {
+        Guid g = Guid.Empty;
+        var p = Ponto(1);
+        Marshal.ThrowExceptionForHR(p.SetMasterVolumeLevelScalar(Math.Max(0, Math.Min(100, pct)) / 100f, ref g));
+        if (pct > 0) p.SetMute(false, ref g);
+    }
+    public static bool MudoMic() { bool m; Marshal.ThrowExceptionForHR(Ponto(1).GetMute(out m)); return m; }
+    public static void DefinirMudoMic(bool m) { Guid g = Guid.Empty; Marshal.ThrowExceptionForHR(Ponto(1).SetMute(m, ref g)); }
     public static void DefinirMudo(bool m) { Guid g = Guid.Empty; Marshal.ThrowExceptionForHR(Ponto().SetMute(m, ref g)); }
 }
 
@@ -493,6 +505,8 @@ function Enviar-Sistema([switch]$Leve) {
         $e.volume = $null; $e.mudo = $null
         if (-not $script:avisouAudio) { $script:avisouAudio = $true; [Console]::Error.WriteLine("Controle de volume indisponível: $($_.Exception.Message)") }
     }
+    # microfone padrão (null quando não há nenhum microfone ligado)
+    try { $e.mic = [AudioIlha]::VolumeMic(); $e.micMudo = [AudioIlha]::MudoMic() } catch { $e.mic = $null; $e.micMudo = $null }
     if (-not $Leve) { $script:monitores = Ler-Monitores }
     $e.monitores = @($script:monitores)
     $principal = @($script:monitores | Where-Object { $_.principal } | Select-Object -First 1)
@@ -807,6 +821,21 @@ function Executar($comando) {
             } catch { if ($arg -eq 'toggle') { [TeclasIlha]::Apertar(0xAD) } }
             Enviar-Sistema -Leve
         }
+        'micvol' {
+            # "70" = absoluto; "+10"/"-10" = relativo ao volume atual do microfone
+            try {
+                $alvo = if ($arg -match '^[+-]\d{1,3}$') { [AudioIlha]::VolumeMic() + [int]$arg } else { [int]$arg }
+                [AudioIlha]::DefinirVolumeMic($alvo)
+            } catch { [Console]::Error.WriteLine("Falha ao definir volume do microfone: $($_.Exception.Message)") }
+            Enviar-Sistema -Leve
+        }
+        'micmudo' {
+            try {
+                $m = if ($arg -eq 'toggle') { -not [AudioIlha]::MudoMic() } else { $arg -eq 'on' }
+                [AudioIlha]::DefinirMudoMic($m)
+            } catch { [Console]::Error.WriteLine("Falha ao silenciar o microfone: $($_.Exception.Message)") }
+            Enviar-Sistema -Leve
+        }
         'brilho' { Definir-Brilho $arg; Enviar-Sistema -Leve }
         'wifi'   { Definir-Radio 'WiFi' $arg; Start-Sleep -Milliseconds 400; Enviar-Sistema }
         'bt'     { Definir-Radio 'Bluetooth' $arg; Start-Sleep -Milliseconds 400; Enviar-Sistema }
@@ -972,12 +1001,14 @@ while ($true) {
     if ($fila.Count -gt 0) {
         # 2) Para volume e brilho só importa o último valor pedido
         $ultimoVol = ($fila | Where-Object { $_ -like 'vol *' } | Select-Object -Last 1)
+        $ultimoMic = ($fila | Where-Object { $_ -match '^micvol \d' } | Select-Object -Last 1)
         $chaveBrilho = { param($c) $p = $c -split '\s+'; if ($p.Count -ge 3) { 'brilho ' + $p[1] } else { 'brilho' } }
         $ultimosBrilho = @{}
         foreach ($c in $fila) { if ($c -like 'brilho *') { $ultimosBrilho[(& $chaveBrilho $c)] = $c } }
         $feitos = @{}
         foreach ($cmd in $fila) {
             if ($cmd -like 'vol *') { if ($cmd -ne $ultimoVol -or $feitos['vol']) { continue }; $feitos['vol'] = $true }
+            elseif ($cmd -match '^micvol \d') { if ($cmd -ne $ultimoMic -or $feitos['micvol']) { continue }; $feitos['micvol'] = $true }
             elseif ($cmd -like 'brilho *') {
                 $ch = & $chaveBrilho $cmd
                 if ($cmd -ne $ultimosBrilho[$ch] -or $feitos[$ch]) { continue }; $feitos[$ch] = $true

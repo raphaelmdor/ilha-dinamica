@@ -1351,9 +1351,10 @@ $('botaoBusca').addEventListener('click', () => api.acao({ tipo: 'abrirBusca' })
 // ---------------------------------------------------------------------------
 const sistema = { volume: null, mudo: null, brilho: null, wifi: null, bt: null, escuro: null };
 const slVolume = $('slVolume');
+const slMic = $('slMic');
 const SVG_SOL = '<svg viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zM11 1h2v3h-2zm0 19h2v3h-2zM1 11h3v2H1zm19 0h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zm12.1 12.1 1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z"/></svg>';
 let arrastando = null;
-const ultimoToque = { vol: 0 };  // ignora o estado vindo do Windows logo após mexer (por barra)
+const ultimoToque = { vol: 0, mic: 0 };  // ignora o estado vindo do Windows logo após mexer (por barra)
 let assinaturaTelas = '';
 
 // Pinta a barra e mostra a porcentagem ao lado
@@ -1363,8 +1364,9 @@ function pintarSlider(el) {
   if (!pct) return;
   if (el.disabled) pct.textContent = '—';
   else if (el === slVolume && sistema.mudo) pct.textContent = 'mudo';
+  else if (el === slMic && sistema.micMudo) pct.textContent = 'mudo';
   else pct.textContent = el.value + '%';
-  pct.classList.toggle('mudo', el === slVolume && !!sistema.mudo);
+  pct.classList.toggle('mudo', (el === slVolume && !!sistema.mudo) || (el === slMic && !!sistema.micMudo));
 }
 
 function atualizarControles(e) {
@@ -1382,6 +1384,11 @@ function atualizarControles(e) {
   $('tgBt').title = sistema.bt === null ? 'Bluetooth indisponível' : sistema.bt ? 'Bluetooth ligado' : 'Bluetooth desligado';
   if (sistema.volume != null && arrastando !== slVolume && Date.now() - ultimoToque.vol > 1200) { slVolume.value = sistema.volume; pintarSlider(slVolume); }
   else pintarSlider(slVolume);
+  // microfone: a linha só aparece quando há um microfone ligado
+  trocar($('linhaMic'), 'hidden', sistema.mic == null);
+  $('linhaMic').classList.toggle('mic-mudo', !!sistema.micMudo);
+  if (sistema.mic != null && arrastando !== slMic && Date.now() - ultimoToque.mic > 1200) { slMic.value = sistema.mic; pintarSlider(slMic); }
+  else pintarSlider(slMic);
   desenharBrilhos(sistema.monitores || []);
 }
 api.on('sistema', atualizarControles);
@@ -1484,6 +1491,15 @@ function ligarSlider(el, enviar) {
   el.addEventListener('change', () => { arrastando = null; enviar(el.value); });
 }
 ligarSlider(slVolume, enviarVolume);
+ligarSlider(slMic, (v) => { ultimoToque.mic = Date.now(); api.sistema(`micvol ${v}`); });
+// clique no ícone do microfone: silencia / volta
+$('icMic').addEventListener('click', (e) => {
+  e.preventDefault(); e.stopPropagation();
+  sistema.micMudo = !sistema.micMudo;
+  $('linhaMic').classList.toggle('mic-mudo', sistema.micMudo);
+  pintarSlider(slMic);
+  api.sistema(`micmudo ${sistema.micMudo ? 'on' : 'off'}`);
+});
 
 // Volume só da música: mexe no volume do app que está tocando (Spotify, navegador…), não no do PC.
 // Fica num medidor colado na capa: arraste a barrinha ou role a rodinha em cima da capa.
@@ -1710,6 +1726,12 @@ async function executarFrase(textoOuvido, alternativa = '') {
     case 'sistema': {
       await api.acao(intencao);
       if (intencao.id === 'volapp') { avisarVolumeMusica = true; break; } // o aviso vem com o volume que ficou
+      if (intencao.id === 'micmudo') { aviso(intencao.valor === 'on' ? 'Microfone silenciado' : 'Microfone ligado', '', { icone: '🎙️', ms: 1800 }); break; }
+      if (intencao.id === 'micvol') {
+        const v = String(intencao.valor);
+        aviso(/^[+-]/.test(v) ? (v[0] === '+' ? 'Microfone mais alto' : 'Microfone mais baixo') : `Microfone em ${v}%`, '', { icone: '🎙️', ms: 1800 });
+        break;
+      }
       const textos = {
         vol: `Volume em ${intencao.valor}%`, brilho: `Brilho em ${intencao.valor}%`,
         wifi: 'Wi-Fi', bt: 'Bluetooth', tema: 'Tema alternado', mudo: 'Som alternado',

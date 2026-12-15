@@ -1,6 +1,6 @@
-## Novidades da 5.15.5: vigia de cliques
+## Novidades da 5.16.0: volume do microfone
 
-- **A ilha se destrava sozinha:** às vezes, depois de entrar e sair de jogos, o Windows parava de entregar os cliques à ilha e só reiniciá-la resolvia. Agora o programa principal confere cada clique feito em cima da ilha:
-  - Se 2 cliques seguidos não chegarem, ele refaz o modo de clique da janela na hora.
-  - Se ainda assim continuar travada, ele recarrega a interface da ilha, o mesmo que reiniciar, só que sozinho e em menos de 1 segundo.
-- Cada destravada fica registrada no log, para encontrarmos a causa de vez.
+- **Microfone no painel:** nova linha 🎙️ logo abaixo do volume, para ajustar o volume do microfone padrão do Windows. Ela só aparece quando há um microfone ligado.
+- **Silenciar com um clique:** clique no ícone do microfone para silenciá-lo (ele fica vermelho e riscado) e clique de novo para voltar.
+- **Por voz:** "ilha, volume do microfone setenta", "aumenta o microfone", "abaixa o microfone", "silenciar o microfone", "desmutar o microfone".
+- Inclui a 5.15.5: vigia de cliques que destrava a ilha sozinha.
