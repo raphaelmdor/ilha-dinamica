@@ -914,6 +914,7 @@ function criarJanela() {
       contextIsolation: true,
       nodeIntegration: false,
       backgroundThrottling: false,
+      spellcheck: false, // sem corretor ortográfico (não carrega dicionários na memória à toa)
     },
   });
   // Depois de fechada, nenhum timer pode mexer na janela ("Object has been destroyed")
@@ -1507,7 +1508,7 @@ function abrirConfiguracoes() {
     autoHideMenuBar: true,
     backgroundColor: '#0b0b0d',
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, spellcheck: false },
   });
   const j = janelaConfig;
   // sempre na tela onde está o mouse, centralizada (nunca fora da tela)
@@ -2094,7 +2095,9 @@ function medirDesempenho() {
       let jogoDesde = 0;
       let semJogoDesde = 0;
       jogos.carregarGameBar(log);
-      setInterval(() => { if (!ocultaPorJogo) jogos.carregarGameBar(); }, 10 * 60 * 1000);
+      // A lista de jogos do Game Bar não é mais relida a cada 10 min: só quando aparece em tela cheia um app
+      // que a ilha não reconhece (pode ser um jogo instalado depois), no máximo a cada 2 min.
+      let gameBarRelidaEm = Date.now();
       setInterval(() => {
         if (encerrando || !janela) return;
         let info = null;
@@ -2104,6 +2107,10 @@ function medirDesempenho() {
         // Jogo aberto? Some depois de 0,5 s; volta 1,5 s depois de sair (evita piscar em telas de carregamento)
         const { jogo, motivo } = config.esconderEmJogos === false ? { jogo: false } : jogos.ehJogo(info, config, janelasWin.usaGraficos3D);
         const agora = Date.now();
+        if (!jogo && info.modo === 'cheia' && !ocultaPorJogo && agora - gameBarRelidaEm > 2 * 60 * 1000) {
+          gameBarRelidaEm = agora;
+          jogos.carregarGameBar(); // no próximo ciclo (meio segundo) ele já confere de novo com a lista nova
+        }
         // a própria ilha na frente (aberta por cima do jogo) não quer dizer que o jogo acabou
         const souEu = info.exe && path.win32.basename(info.exe).toLowerCase() === path.basename(process.execPath).toLowerCase();
         if (ocultaPorJogo && souEu) { semJogoDesde = 0; }

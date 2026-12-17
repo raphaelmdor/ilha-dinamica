@@ -310,6 +310,30 @@ $('tgAudio').addEventListener('click', (e) => {
 });
 $('fecharAudio').addEventListener('click', (e) => { e.stopPropagation(); $('painelAudio').hidden = true; });
 
+// Compasso das animações paradas: a respiração do mascote, o respiro dos dois-pontos e o fio do minuto dão
+// seus passos (de 0,1 s) exatamente juntos, no relógio de animação do navegador. Assim a placa de vídeo
+// redesenha ~10x por segundo em vez de 60, sem diferença visível. Cada animação também fica na fase certa:
+// o fio do minuto no segundo atual, os dois-pontos no compasso dos segundos.
+const FASES_ANIM = {
+  'minuto-enche': () => Date.now() % 60000,
+  'olhinho-respira': () => Date.now() % 2000,
+  respirar: () => Date.now() % 4600,
+};
+function alinharAnimacoes() {
+  const agora = document.timeline.currentTime;
+  if (agora == null) return;
+  const grade = Math.floor(agora / 100) * 100;
+  for (const a of document.getAnimations()) {
+    const fase = FASES_ANIM[a.animationName];
+    if (!fase || a.playState !== 'running') continue;
+    const inicio = grade - Math.round(fase() / 100) * 100;
+    // já alinhada (mesma grade de 0,1 s e fase a menos de 0,3 s)? não mexe
+    const periodo = a.effect.getTiming().duration;
+    const dif = ((((a.startTime ?? 0) - inicio) % periodo) + periodo) % periodo;
+    if (a.startTime != null && a.startTime % 100 === 0 && (dif < 300 || periodo - dif < 300)) continue;
+    a.startTime = inicio;
+  }
+}
 // Vigia de cliques (no processo principal): ele vê o botão do mouse sendo apertado em cima da ilha e confere se
 // o clique chegou aqui. Se não chegar duas vezes seguidas, refaz o modo de clique da janela sozinho.
 document.addEventListener('pointerdown', (e) => { if (e.isTrusted) api.cliqueRecebido?.(); }, true);
@@ -390,15 +414,9 @@ let timeoutPainelTeclado = null;
 // Ilha escondida (jogo, ou escondida pelo atalho): pausa todas as animações e os gestos;
 // volta exatamente de onde parou quando reaparece
 // barra do minuto: recomeça a animação no ponto certo do minuto atual
-function sincronizarBarraMinuto(barra, agora = new Date()) {
-  const seg = agora.getSeconds() + agora.getMilliseconds() / 1000;
-  for (const parte of barra.children) {
-    parte.style.animation = 'none';
-    void parte.offsetWidth;
-    parte.style.animation = '';
-    parte.style.animationDelay = `-${seg.toFixed(3)}s`;
-  }
+function sincronizarBarraMinuto(barra) {
   barra.__sinc = true;
+  requestAnimationFrame(alinharAnimacoes); // põe o fio no segundo certo, no compasso das outras
 }
 api.on('janela:pausar', (sim) => {
   document.documentElement.classList.toggle('pausada', !!sim);
@@ -540,7 +558,7 @@ function desenharDigitos(texto, caixa = $('horaGrande'), olhinhos = false) {
           par.append(document.createElement('b'), document.createElement('b'));
           giro.append(par); sep.append(giro);
           // o batimento acontece exatamente na virada de cada segundo
-          sep.style.setProperty('--fase', `-${(Date.now() % 2000) / 1000}s`);
+          requestAnimationFrame(alinharAnimacoes);
         } else sep.textContent = ch;
         caixa.append(sep);
       }
@@ -628,7 +646,9 @@ function atualizarRelogio() {
   // barra do minuto (anda 1 s por vez, suave; no segundo 0 volta ao começo sem animação)
   // a barra anda sozinha (animação contínua de 60 s); aqui só acerta com o relógio na virada do minuto
   const barraMin = $('relogioNotch')?.querySelector('.minuto');
-  if (barraMin && (s === 0 || !barraMin.__sinc)) sincronizarBarraMinuto(barraMin, agora);
+  if (barraMin && !barraMin.__sinc) barraMin.__sinc = true;
+  // confere o compasso das animações (só mexe nas que recomeçaram: humor do mascote mudou, voltou do jogo…)
+  if (estado.vista === 'compacta' || estado.vista === 'expandida') alinharAnimacoes();
   if (ultimoMinuto !== -1 && ultimoMinuto !== m) espiarRelogio(m === 0);
   ultimoMinuto = m;
 }

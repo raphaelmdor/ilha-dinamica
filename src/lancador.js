@@ -136,6 +136,7 @@ let comecou = false;
 function comecarIndexacao() {
   if (comecou) return;
   comecou = true;
+  appsIndexadosEm = arquivosIndexadosEm = Date.now();
   indexarApps();
   setTimeout(indexarArquivos, 10000);
 }
@@ -144,9 +145,18 @@ function iniciar(funcaoLog, emJogo = () => false) {
   // não pesa na abertura da ilha (que costuma ser junto com o Windows): indexa uns segundos depois,
   // ou na hora, se você abrir a busca antes disso
   setTimeout(comecarIndexacao, 8000);
-  // durante um jogo não reindexa (abrir o PowerShell no meio do jogo pode fazer o ponteiro aparecer)
-  setInterval(() => { if (!emJogo()) indexarApps(); }, 10 * 60 * 1000);
-  setInterval(() => { if (!emJogo()) indexarArquivos(); }, 15 * 60 * 1000);
+  emJogoAgora = emJogo;
+}
+// Antes a lista de apps (PowerShell) era refeita a cada 10 min e a de arquivos a cada 15 min, o dia todo.
+// Agora só quando é usada: ao buscar ou abrir um app, se a lista tiver mais de 10/15 min, ela é refeita
+// em segundo plano (a busca responde na hora com a lista atual). Nunca durante um jogo.
+let emJogoAgora = () => false;
+let appsIndexadosEm = 0, arquivosIndexadosEm = 0;
+function renovarSeVelho() {
+  if (!comecou || emJogoAgora()) return;
+  const agora = Date.now();
+  if (agora - appsIndexadosEm > 10 * 60 * 1000) { appsIndexadosEm = agora; indexarApps(); }
+  if (agora - arquivosIndexadosEm > 15 * 60 * 1000) { arquivosIndexadosEm = agora; indexarArquivos(); }
 }
 
 function atualizarEstadoSistema(e) { estadoSistema = { ...estadoSistema, ...e }; }
@@ -343,6 +353,7 @@ function converter(textoNorm) {
 }
 
 function listarApps() {
+  renovarSeVelho();
   return apps.map((a) => ({ nome: a.nome, appId: a.appId, lnk: a.ic || a.lnk }));
 }
 
@@ -361,6 +372,7 @@ function registrar(r) {
 
 function buscar(texto) {
   comecarIndexacao();
+  renovarSeVelho();
   resultadosAtuais = new Map();
   const bruto = String(texto || '').trim();
   const q = norm(bruto);

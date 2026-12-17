@@ -182,7 +182,7 @@ export class Olhos {
         // só mexe nos olhinhos que estão aparecendo, e só no que mudou (cada mudança custa um recálculo de estilo)
         if (t - (m.conferiuVisiveis || 0) > 500) {
           m.conferiuVisiveis = t;
-          m.visiveis = this.grupos.filter((g) => g.offsetParent !== null || g.getClientRects().length);
+          m.visiveis = this.grupos.filter((g) => this.naTela(g) && (g.offsetParent !== null || g.getClientRects().length));
         }
         const valores = {
           '--y': Math.max(-1, Math.min(3, m.y)).toFixed(2),
@@ -218,7 +218,7 @@ export class Olhos {
   soltarNota() {
     if (this.pausado) return;
     for (const g of this.grupos) {
-      if (!g.getBoundingClientRect().width) continue;
+      if (!this.naTela(g) || !g.getBoundingClientRect().width) continue;
       const n = document.createElement('span');
       n.className = 'nota-musical';
       n.textContent = Math.random() < 0.5 ? '♪' : '♫';
@@ -243,7 +243,7 @@ export class Olhos {
   /** Humor de fundo: continua até ser trocado */
   /** Liga/desliga o jeito "em chamada" dos olhinhos */
   centralizar() {
-    for (const g of this.grupos) { g.style.setProperty('--ox', '0px'); g.style.setProperty('--oy', '0px'); }
+    for (const g of this.grupos) { g.__ox = g.__oy = '0px'; g.style.setProperty('--ox', '0px'); g.style.setProperty('--oy', '0px'); }
   }
 
   definirChamada(sim) {
@@ -305,15 +305,19 @@ export class Olhos {
     // em ligação os olhinhos ficam quietinhos dentro do fone (não seguem o mouse)
     if (this.emChamada) { this.centralizar(); return; }
     for (const g of this.grupos) {
+      if (!this.naTela(g)) continue; // grupo escondido
       const r = g.getBoundingClientRect();
-      if (!r.width) continue; // grupo escondido
+      if (!r.width) continue;
       const dx = x - (r.left + r.width / 2);
       const dy = y - (r.top + r.height / 2);
       const dist = Math.hypot(dx, dy) || 1;
       // Quanto mais perto, mais "vesgo" para o lado do cursor; longe, só a direção
       const forca = Math.min(1, dist / 160);
-      g.style.setProperty('--ox', ((dx / dist) * 2.6 * forca).toFixed(2) + 'px');
-      g.style.setProperty('--oy', ((dy / dist) * 2.0 * forca).toFixed(2) + 'px');
+      const ox = ((dx / dist) * 2.6 * forca).toFixed(2) + 'px';
+      const oy = ((dy / dist) * 2.0 * forca).toFixed(2) + 'px';
+      // só escreve se mudou (cada escrita custa um recálculo de estilo)
+      if (g.__ox !== ox) { g.__ox = ox; g.style.setProperty('--ox', ox); }
+      if (g.__oy !== oy) { g.__oy = oy; g.style.setProperty('--oy', oy); }
     }
   }
 
@@ -338,9 +342,19 @@ export class Olhos {
     }, espera);
   }
 
+  // Os olhinhos que estão de fato na tela: os do painel, da tela de "ouvindo" etc. continuam com tamanho na
+  // página mesmo escondidos (só ficam transparentes); mexer neles era trabalho à toa a cada piscada e movimento.
+  naTela(g) {
+    const v = g.closest('.vista');
+    if (!v) return true;
+    const estado = v.closest('.ilha')?.dataset.estado;
+    return !!estado && v.classList.contains('vista-' + estado);
+  }
+
   piscar() {
-    for (const g of this.grupos) g.classList.add('piscar');
-    setTimeout(() => this.grupos.forEach((g) => g.classList.remove('piscar')), 130);
+    const quais = this.grupos.filter((g) => this.naTela(g));
+    for (const g of quais) g.classList.add('piscar');
+    setTimeout(() => quais.forEach((g) => g.classList.remove('piscar')), 130);
   }
 
   vigiarSono() {

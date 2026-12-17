@@ -1229,10 +1229,57 @@ input[type="range"] { touch-action: none; cursor: pointer; }
    ========================================================= */
 
 /* Respirando de leve quando está à toa */
-.olhos[data-humor="normal"] { animation: respirar 4.6s ease-in-out infinite; }
+.olhos[data-humor="normal"] { animation: respirar 4.6s steps(1, end) infinite; }
+/* respiração do mascote: a curva já vem calculada, 10 quadros por segundo (antes a placa de vídeo
+   redesenhava a ilha 60x por segundo por causa dela; a diferença de cada passo é menor que 0,1 pixel) */
 @keyframes respirar {
-  0%, 100% { scale: 1 1; }
-  50% { scale: 1.02 1.07; }
+  0.000% { scale: 1.0000 1.0000; }
+  2.174% { scale: 1.0001 1.0003; }
+  4.348% { scale: 1.0004 1.0013; }
+  6.522% { scale: 1.0008 1.0029; }
+  8.696% { scale: 1.0015 1.0051; }
+  10.870% { scale: 1.0022 1.0079; }
+  13.043% { scale: 1.0032 1.0111; }
+  15.217% { scale: 1.0042 1.0148; }
+  17.391% { scale: 1.0054 1.0189; }
+  19.565% { scale: 1.0067 1.0233; }
+  21.739% { scale: 1.0080 1.0279; }
+  23.913% { scale: 1.0093 1.0326; }
+  26.087% { scale: 1.0107 1.0374; }
+  28.261% { scale: 1.0120 1.0421; }
+  30.435% { scale: 1.0133 1.0467; }
+  32.609% { scale: 1.0146 1.0511; }
+  34.783% { scale: 1.0158 1.0552; }
+  36.957% { scale: 1.0168 1.0589; }
+  39.130% { scale: 1.0178 1.0621; }
+  41.304% { scale: 1.0185 1.0649; }
+  43.478% { scale: 1.0192 1.0671; }
+  45.652% { scale: 1.0196 1.0687; }
+  47.826% { scale: 1.0199 1.0697; }
+  50.000% { scale: 1.0200 1.0700; }
+  52.174% { scale: 1.0199 1.0697; }
+  54.348% { scale: 1.0196 1.0687; }
+  56.522% { scale: 1.0192 1.0671; }
+  58.696% { scale: 1.0185 1.0649; }
+  60.870% { scale: 1.0178 1.0621; }
+  63.043% { scale: 1.0168 1.0589; }
+  65.217% { scale: 1.0158 1.0552; }
+  67.391% { scale: 1.0146 1.0511; }
+  69.565% { scale: 1.0133 1.0467; }
+  71.739% { scale: 1.0120 1.0421; }
+  73.913% { scale: 1.0107 1.0374; }
+  76.087% { scale: 1.0093 1.0326; }
+  78.261% { scale: 1.0080 1.0279; }
+  80.435% { scale: 1.0067 1.0233; }
+  82.609% { scale: 1.0054 1.0189; }
+  84.783% { scale: 1.0042 1.0148; }
+  86.957% { scale: 1.0032 1.0111; }
+  89.130% { scale: 1.0022 1.0079; }
+  91.304% { scale: 1.0015 1.0051; }
+  93.478% { scale: 1.0008 1.0029; }
+  95.652% { scale: 1.0004 1.0013; }
+  97.826% { scale: 1.0001 1.0003; }
+  100.000% { scale: 1.0000 1.0000; }
 }
 
 /* De madrugada: olhinhos meio fechados, com soninho */
@@ -1560,12 +1607,35 @@ html.pausada *, html.pausada *::before, html.pausada *::after { animation-play-s
 .sep.olhinhos b {
   position: absolute; left: 50%; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2);
   border-radius: 50%; background: var(--tom);
-  animation: olhinho-respira 2s ease-in-out infinite var(--fase, 0s);
+  animation: olhinho-respira 2s steps(1, end) infinite;
 }
 .sep.olhinhos b:first-child { top: var(--cima); }
 .sep.olhinhos b:last-child { top: var(--baixo); }
 .sep.olhinhos:not(.pronto) b { opacity: 0; }
-@keyframes olhinho-respira { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+/* respiro dos dois-pontos: mesma curva suave, desenhada 10x por segundo */
+@keyframes olhinho-respira {
+  0.000% { opacity: 1.000; }
+  5.000% { opacity: 0.983; }
+  10.000% { opacity: 0.933; }
+  15.000% { opacity: 0.856; }
+  20.000% { opacity: 0.758; }
+  25.000% { opacity: 0.650; }
+  30.000% { opacity: 0.542; }
+  35.000% { opacity: 0.444; }
+  40.000% { opacity: 0.367; }
+  45.000% { opacity: 0.317; }
+  50.000% { opacity: 0.300; }
+  55.000% { opacity: 0.317; }
+  60.000% { opacity: 0.367; }
+  65.000% { opacity: 0.444; }
+  70.000% { opacity: 0.542; }
+  75.000% { opacity: 0.650; }
+  80.000% { opacity: 0.758; }
+  85.000% { opacity: 0.856; }
+  90.000% { opacity: 0.933; }
+  95.000% { opacity: 0.983; }
+  100.000% { opacity: 1.000; }
+}
 .centro.hora-cheia .relogio-notch > * { animation: onda-hora 0.9s ease-in-out; }
 .centro.hora-cheia .relogio-notch > *:nth-child(2) { animation-delay: 0.07s; }
 .centro.hora-cheia .relogio-notch > *:nth-child(3) { animation-delay: 0.14s; }
@@ -1585,7 +1655,7 @@ html.pausada *, html.pausada *::before, html.pausada *::after { animation-play-s
 .minuto i { /* cresce esticando (transform): liso e sem recalcular layout */
   position: absolute; inset: 0; border-radius: inherit; transform-origin: left center; transform: scaleX(0);
   background: color-mix(in srgb, var(--tom) 70%, transparent);
-  animation: minuto-enche 60s linear infinite; will-change: transform;
+  animation: minuto-enche 60s steps(600, end) infinite; will-change: transform; /* passos de 0,1 s (menos de 0,1 pixel cada), no mesmo compasso das outras animações */
 }
 .minuto b { display: none; }
 @keyframes minuto-enche { from { transform: scaleX(0); } to { transform: scaleX(1); } }
@@ -1799,3 +1869,8 @@ html.pausada *, html.pausada *::before, html.pausada *::after { animation-play-s
 #linhaMic.mic-mudo #icMic { fill: var(--vermelho, #ff6b6b); }
 #linhaMic.mic-mudo #icMic .mic-risco { opacity: 1; }
 #linhaMic.mic-mudo input { opacity: 0.45; }
+
+/* partes da ilha que não estão na tela (painel, ouvindo, aviso…): animações congeladas até aparecerem */
+.ilha:not([data-estado="compacta"]) .vista-compacta *, .ilha:not([data-estado="expandida"]) .vista-expandida *,
+.ilha:not([data-estado="aviso"]) .vista-aviso *, .ilha:not([data-estado="busca"]) .vista-busca *,
+.ilha:not([data-estado="osd"]) .vista-osd *, .ilha:not([data-estado="escuta"]) .vista-escuta * { animation-play-state: paused !important; }
