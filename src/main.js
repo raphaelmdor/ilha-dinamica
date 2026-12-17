@@ -1810,6 +1810,7 @@ ipcMain.on('interativo', (_e, sim) => {
 let areaIlha = null, ultimoCliqueRecebido = 0, cliquesPerdidos = [], consertosClique = [];
 ipcMain.on('ilha:area', (_e, r) => { areaIlha = r && Number.isFinite(r.x) ? r : null; });
 ipcMain.on('clique:recebido', () => { ultimoCliqueRecebido = Date.now(); cliquesPerdidos = []; });
+ipcMain.on('diag:abertura', (_e, msg) => log('Abertura do painel:', String(msg).slice(0, 300)));
 function conferirClique(pos) {
   if (!areaIlha || !janela || !janela.isVisible() || lancadorAberto) return;
   const a = areaIlha;

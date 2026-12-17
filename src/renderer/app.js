@@ -53,7 +53,30 @@ function mostrar(vista) {
   estado.vista = vista;
   ilha.dataset.estado = vista;
   if (vista !== 'aviso') ilha.classList.remove('alto', 'com-botoes', 'cartao-agenda', 'resumo');
-  if (abriuPainel) { atualizarRelogio(); pedirVolumeMusica(); } // ponteiros na hora certa e volume da música atual
+  if (abriuPainel) {
+    atualizarRelogio(); // ponteiros na hora certa
+    // o resto (volume da música…) só depois que a animação de abrir termina: a resposta redesenha controles
+    clearTimeout(estado.timerDepoisDeAbrir);
+    estado.timerDepoisDeAbrir = setTimeout(() => { if (estado.vista === 'expandida') pedirVolumeMusica(); }, 600);
+    medirAbertura();
+  }
+}
+
+// Mede as primeiras aberturas do painel de cada sessão (quadros e o mais lento) e anota no log
+let aberturasMedidas = 0;
+function medirAbertura() {
+  if (aberturasMedidas >= 8 || document.documentElement.classList.contains('pausada')) return;
+  aberturasMedidas++;
+  const inicio = performance.now();
+  let ultimo = inicio, quadros = 0, pior = 0, lentos = 0;
+  const passo = (t) => {
+    const d = t - ultimo; ultimo = t; quadros++;
+    if (d > pior) pior = d;
+    if (d > 25) lentos++;
+    if (t - inicio < 700) requestAnimationFrame(passo);
+    else api.logAbertura?.(`${quadros} quadros em ${Math.round(t - inicio)} ms (${Math.round(quadros / ((t - inicio) / 1000))} por segundo), mais lento ${Math.round(pior)} ms, ${lentos} acima de 25 ms`);
+  };
+  requestAnimationFrame(passo);
 }
 
 // Clique "atravessa" a janela fora da ilha. Guarda o estado e, com o mouse em cima da ilha,
@@ -406,8 +429,10 @@ function abrirPainel() {
     if (pa) pa.hidden = true;
   }
   mostrar('expandida');
-  api.sistema('estado');
   widgets?.aoAbrirPainel();
+  // pede o estado do sistema (volume, brilho, Wi-Fi…) quando a animação de abrir termina, para a resposta
+  // não redesenhar os controles no meio dela
+  setTimeout(() => { if (estado.vista === 'expandida') api.sistema('estado'); }, 600);
 }
 
 // Atalho do painel: abre (fica aberto até você passar o mouse e sair, ou apertar de novo)

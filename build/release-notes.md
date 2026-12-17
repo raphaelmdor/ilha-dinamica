@@ -1,5 +1,4 @@
-## Novidades da 5.16.2: abrir sem engasgar
+## Novidades da 5.16.3
 
-- **Abertura mais lisa:** ao passar o mouse, a ilha cresce e, antes, o painel inteiro (controles, widgets, botões) era reorganizado a cada quadro do crescimento. Agora o conteúdo já nasce no tamanho final e a ilha só vai revelando. O trabalho de reorganizar a cada abertura caiu pela metade, com o mesmo visual.
-- **Vigia de cliques mais leve:** ele só confere o tamanho da ilha quando a animação termina, não a cada quadro.
-- Inclui a 5.16.1: ilha bem mais leve com a ilha parada.
+- **Abertura sem interrupções:** ao abrir o painel, a ilha pedia na hora o estado do sistema (volume, brilho, Wi-Fi…) e o volume da música, e a resposta redesenhava os controles no meio da animação. Agora esses pedidos esperam a animação terminar.
+- **Medição da abertura:** nas primeiras aberturas de cada sessão, a ilha anota no log quantos quadros a animação teve e quanto demorou o mais lento, para acharmos qualquer engasgo que ainda sobrar.

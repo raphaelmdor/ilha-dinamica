@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('ilhaAPI', {
   diagSempre: (msg) => ipcRenderer.send('diag:sempre', String(msg)),
   // vigia de cliques: avisa o processo principal que um clique de verdade chegou, e onde a ilha está
   cliqueRecebido: () => ipcRenderer.send('clique:recebido'),
+  logAbertura: (msg) => ipcRenderer.send('diag:abertura', String(msg)),
   areaIlha: (r) => ipcRenderer.send('ilha:area', r),
   prepararWhisper: () => ipcRenderer.send('whisper:preparar'),
   logVoz: (msg) => ipcRenderer.send('voz:log', String(msg)),
