@@ -348,7 +348,9 @@ function enviarAreaIlha() {
   areaEnviada = chave;
   api.areaIlha?.(area);
 }
-new ResizeObserver(() => requestAnimationFrame(enviarAreaIlha)).observe(ilha);
+// durante a animação de abrir/fechar o tamanho muda a cada quadro: só avisa quando assenta (não pesa na animação)
+let timerAreaIlha = null;
+new ResizeObserver(() => { clearTimeout(timerAreaIlha); timerAreaIlha = setTimeout(enviarAreaIlha, 120); }).observe(ilha);
 new MutationObserver(() => requestAnimationFrame(enviarAreaIlha)).observe(ilha, { attributes: true, attributeFilter: ['class', 'data-estado'] });
 api.on('janela:reexibida', () => {
   estado.hover = false;

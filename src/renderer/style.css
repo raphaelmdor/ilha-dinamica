@@ -1874,3 +1874,14 @@ html.pausada *, html.pausada *::before, html.pausada *::after { animation-play-s
 .ilha:not([data-estado="compacta"]) .vista-compacta *, .ilha:not([data-estado="expandida"]) .vista-expandida *,
 .ilha:not([data-estado="aviso"]) .vista-aviso *, .ilha:not([data-estado="busca"]) .vista-busca *,
 .ilha:not([data-estado="osd"]) .vista-osd *, .ilha:not([data-estado="escuta"]) .vista-escuta * { animation-play-state: paused !important; }
+
+/* Abrir sem engasgar: o conteúdo do painel já tem o tamanho final (centralizado) e a ilha só vai
+   revelando enquanto cresce. Antes ele acompanhava o tamanho da ilha e o painel inteiro era
+   reorganizado a cada quadro da animação de abrir/fechar. */
+.vista-expandida {
+  inset: 0 auto auto 50%;
+  translate: -50% 0;
+  width: calc(min(calc(470px * var(--escala)), calc(100vw - 24px)) - 2px);
+  height: calc(268px * var(--escala) - 2px);
+  contain: layout style;
+}
